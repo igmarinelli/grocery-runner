@@ -1,4 +1,4 @@
-import {metadata} from "./preview.js";
+import { metadata } from "./preview.js";
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
@@ -24,7 +24,7 @@ const output = (
     },
     write: false,
     outdir: webDir,
-    entryNames:"market-[hash]",
+    entryNames: "market-[hash]",
     assetNames: "assets/[name]-[hash]",
     loader: {
       ".jpg": hosted ? "file" : "dataurl",
@@ -55,22 +55,45 @@ if (hosted) {
 const font = "node_modules/@fontsource-variable/dm-sans/";
 const display = "node_modules/@fontsource/barlow-condensed/";
 let template = file("game/index.html", "utf8");
-const split=hosted&&market;
-const bundle=split?output.find(f=>f.path.endsWith(".js")).path.split("/").pop():"";
-if(market){
-  if(split){
-    writeFileSync(webDir+"/assets/"+bundle,js);
-    writeFileSync(webDir+"/assets/home.png",file("frames/home.png"));
-    writeFileSync(webDir+"/assets/share.jpg",file("game/brand/share.jpg"));
-    template=template.replace('src="data:image/png;base64,HOME_DATA"','data-src="/assets/home.png"');
+const split = hosted && market;
+const images = split
+  ? output
+      .filter((asset) => /\.(png|jpg)$/.test(asset.path))
+      .map((asset) => "/assets/" + asset.path.split("/").pop())
+  : [];
+const bundle = split
+  ? output
+      .find((f) => f.path.endsWith(".js"))
+      .path.split("/")
+      .pop()
+  : "";
+if (market) {
+  if (split) {
+    writeFileSync(webDir + "/assets/" + bundle, js);
+    writeFileSync(webDir + "/assets/home.png", file("frames/home.png"));
+    writeFileSync(webDir + "/assets/share.jpg", file("game/brand/share.jpg"));
+    template = template.replace(
+      'src="data:image/png;base64,HOME_DATA"',
+      'data-src="/assets/home.png"',
+    );
   }
-  template=template
-   .replace("Grocery Runner · The bakery","Grocery Runner · Holy Foods")
-   .replace("<!-- SHARE -->",metadata(process.env.SITE_URL))
-   .replace("<!-- MOBILE -->",file("game/launch.html","utf8"))
-   .replace("<!-- PROFILE -->",file("game/driver.html","utf8"))
-   .replace("<!-- LOADING -->",'<div id="loading" role="status" data-bundle="'+(split?'/assets/'+bundle:'')+'"><div><span id="loadStep">Opening the store</span><span id="loadValue"></span></div><progress id="loadProgress" aria-label="Loading market" max="100" value="0"></progress></div>')
-   .replace("<!-- LAUNCH -->",()=>'<script>{'+file("game/launch.js","utf8")+'}</script>');
+  template = template
+    .replace("Grocery Runner · The bakery", "Grocery Runner · Holy Foods")
+    .replace("<!-- SHARE -->", metadata(process.env.SITE_URL))
+    .replace("<!-- MOBILE -->", file("game/launch.html", "utf8"))
+    .replace("<!-- PROFILE -->", file("game/driver.html", "utf8"))
+    .replace(
+      "<!-- LOADING -->",
+      '<div id="loading" role="status" data-images="' +
+        images.join(" ") +
+        '" data-bundle="' +
+        (split ? "/assets/" + bundle : "") +
+        '"><div><span id="loadStep">Opening the store</span><span id="loadValue"></span></div><progress id="loadProgress" aria-label="Loading market" max="100" value="0"></progress></div>',
+    )
+    .replace(
+      "<!-- LAUNCH -->",
+      () => "<script>{" + file("game/launch.js", "utf8") + "}</script>",
+    );
 }
 const result = template
   .replace(
@@ -88,7 +111,13 @@ const result = template
   .replace("LOGO_DATA", () => file("game/brand/logo.svg", "base64"))
   .replace("ICON_DATA", () => file("game/brand/favicon.svg", "base64"))
   .replace("HOME_DATA", () => file("frames/home.png", "base64"))
-  .replace("/*CODE*/", () => split?"":market?'if(!document.getElementById("lobby").hidden){'+js+'}':js)
+  .replace("/*CODE*/", () =>
+    split
+      ? ""
+      : market
+        ? 'if(!document.getElementById("lobby").hidden){' + js + "}"
+        : js,
+  )
   .replace(
     "LICENSES",
     () =>

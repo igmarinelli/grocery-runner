@@ -726,7 +726,7 @@ async function run() {
   ui.no.onclick = () => dialogNo();
   addEventListener("keydown", (e) => {
     if(document.querySelector("#rankings[open]"))return;
-    if(e.target.matches("input,select")){
+    if(e.target.matches("input")){
       if(e.target===ui.nickname&&e.key==="Enter"&&!e.repeat){e.preventDefault();begin()}
       return;
     }

@@ -1,4 +1,5 @@
-import { runs, runSession, runForSize, itemRange } from "./difficulty.js";
+import { runPicker } from "./run-picker.js";
+import { runs, runSession, runForSize } from "./difficulty.js";
 import { directionsFor, canAskSunny } from "./tips.js";
 import {results} from "./results.js";
 import { remainingSeconds } from "./clock.js";
@@ -140,12 +141,7 @@ export function errand({
   };
   const session = runSession();
   const sharedSize = Number(ui.challenge.dataset.size);
-  for (const run of runs) {
-    const title = [run.title, run.difficulty, itemRange(run)].join("  ·  ");
-    ui.difficulty.add(new Option(title, run.id));
-  }
   let selected = runForSize(sharedSize) ?? runs[0];
-  ui.difficulty.value = selected.id;
   const chooseSize = () => selected.sizes.includes(sharedSize) && location.pathname.startsWith("/challenge/")
     ? sharedSize : session.size(selected);
   let history = read("history", []),
@@ -232,11 +228,11 @@ export function errand({
   const resultScreen=results(ui,board);
   brief();
   ui.nickname.value = board.nickname || randomNickname();
-  ui.difficulty.onchange = () => {
-    selected = runs[ui.difficulty.selectedIndex];
+  runPicker(ui, selected, (run) => {
+    selected = run;
     list = makeList(history, Math.random, chooseSize());
     brief();
-  };
+  });
   ui.shuffle.onclick=()=>{
     let name;
     do {name=randomNickname()} while (name===ui.nickname.value);

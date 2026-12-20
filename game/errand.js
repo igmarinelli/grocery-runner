@@ -728,6 +728,7 @@ export function errand({
     fx()?.speak(46,wetFloorWarning,1);
   }
   function speakGreeting(greeting) {
+    if (greeting.speaker === 0) displays.staff.greetButcher(performance.now());
     displays.shoppers.say(greeting.text, displays.staff.positions[greeting.speaker],
       greeting.speaker === 0 ? 4200 : 2500);
     if (greeting.speaker === 1) fx()?.cashier(greeting.text, greeting.voice);

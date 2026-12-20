@@ -43,7 +43,7 @@ This is the single handoff for this game and the starting checklist for a second
 
 * Inspect the phone lowered and raised. Bend the individual fingers around the phone in its local coordinates and keep the palm behind the glass. Assign texture coordinates on every cuff even when they share one material. Keep skinned meshes bound to their own bones for turntable reviews.
 * Use a distinct model or fitted package for every item. Check contact sheets and the actual shelf, including the nearest unit behind a sliding cooler door. Size each kitchen landing spot from the purchased mesh and test the projected flight paths for all 16 basket sizes.
-* Rotate six opening lines with three gestures and vary the butcher’s welcome on each new conversation. Use a short caption by the speaker. Prioritize missing or incorrect bread, steak and other errors in the wife’s voiced reaction. Reserve clear screen space for score changes above the action.
+* Rotate six opening lines with three gestures and vary the butcher’s welcome on each new conversation. Use a short caption by the speaker. Leon shifts at rest and greets with his free hand. The order gets a separate gesture, with the wrapped cut held level on his other palm. Start the selected item’s transfer there. Review elbow, watch, wrist, parcel and glass clearance in the close-up and in the aisle. Honor reduced motion. Prioritize missing or incorrect bread, steak and other errors in the wife’s voiced reaction. Reserve clear screen space for score changes above the action.
 
 * Use one continuous matte surface for carton faces and print the folded lid in the texture. A second lid at the same depth caused jagged patches on the whole aisle.
 * Sunny restocks twelve positions across snacks and sparkling water. Require a clear approach within 3.2 m for a burst of one or two bubbles. Allow 24–33 seconds of cooldown. Yield to shoppers and preserve selected or removed units.
@@ -52,3 +52,7 @@ This is the single handoff for this game and the starting checklist for a second
 ## Open work to carry forward
 
 Verify the real floor plan, tune scoring against measured runs, check performance on target hardware and audit public score validation before competitive launch. The server bounds claimed time bonuses to two but does not independently verify pickup paths. Wet-floor spills, surprise additions and a larger licensed product library remain open. Revisit those only after the core shopping loop feels good.
+
+## Trailer production
+
+Keep the 45-second film in the game’s 3D world. Open with the Blender runner receiving his wife’s text. Push through his eye into a first-person race, hesitate over the apples, cut to Leon and Joy, pay at the last second and let the kitchen reveal the mistake. No narrator. Time the dialogue and the logo sting against the final picture. Verify the dimensions of actual captured frames before encoding. Keep camera controls, licensed audio, render files and personal references outside the public source tree.

@@ -1,3 +1,4 @@
+import { butcherMotion } from "./butcher-motion.js";
 import { checkoutShift } from "./checkout.js";
 import { expressions } from "./expression.js";
 import { neck } from "./neck.js";
@@ -81,7 +82,8 @@ export async function makeStaff(
   box(0, 0.077, 0.03, 0.095, 0.075, 0.15, 0x233336, scanner, 0.019);
   const beam = new T.MeshBasicMaterial({ color: 0xff2545 });
   box(0, 0.074, 0.106, 0.066, 0.015, 0.003, beam, scanner);
-  const wrapped = group(0.126, 0.131, 0.349, leon.arm);
+  const butcher = butcherMotion(leon.actor);
+  const wrapped = group(0, 0.074, 0.071, butcher.support);
   wrapped.rotation.y = 0.18;
   const kraft = new T.MeshStandardMaterial({
     roughness: 0.82,
@@ -120,6 +122,12 @@ export async function makeStaff(
         parcel,
       ).rotation.x = -Math.PI / 2;
       parcels.set(item, parcel);
+    }
+    // Launch the selected unit from his palm instead of the display tray.
+    if (wrapped.visible) {
+      wrapped.getWorldPosition(item.model.position);
+      wrapped.getWorldQuaternion(item.model.quaternion);
+      butcher.pass(performance.now());
     }
     item.model.children[0].visible = false;
     item.model.add(parcel);
@@ -289,6 +297,10 @@ export async function makeStaff(
       const laugh=c.pose(time);
       head.rotation.x-=.081*laugh;
       actor.position.y = 0.003 * wave+.009*laugh;
+      if (c === leon) {
+        butcher.frame(time, looking, quiet.matches);
+        continue;
+      }
       arm.rotation.x = looking ? -0.39 * approach + 0.077 * wave : 0.032 * wave;
       arm.rotation.y = looking ? 0.13 * Math.sin(3 * t) : 0;
     }
@@ -298,7 +310,8 @@ export async function makeStaff(
   }
   return {
     get openLane() { return shift.openLane; },
-    startShift: shift.start,
+    startShift() { shift.start(); butcher.reset(); },
+    greetButcher: butcher.greet,
     positions:[leon.actor.position,joy.actor.position],frame, wrap, dress: (maps) => tailor(scene, maps)
   };
 }

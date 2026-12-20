@@ -522,7 +522,7 @@ body:has(#hud[hidden]):not(:has(#dialog.conversation:not([hidden]))) #chatter {
 body:has(#dialog.conversation:not([hidden])) #playerReply { left: 25% }
 .xLogo {display:inline-block;vertical-align:-.16em;height:1.04em;width:auto;margin-left:.06em}
 
-#phoneTip kbd + kbd { margin-left: 9px }
+.market #prompt.sunny { bottom: auto; top: calc(50% + 28px); }
 .clerkPhoto { width: 52px; height: 52px; border-radius: 50%; flex: none }
 #dialog[data-contact="clerk"] .thread { max-height: 36vh }
 .tipChoices {

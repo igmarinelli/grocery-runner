@@ -1,4 +1,4 @@
-import { directionsFor } from "./tips.js";
+import { directionsFor, canAskSunny } from "./tips.js";
 import {results} from "./results.js";
 import { remainingSeconds } from "./clock.js";
 import { approachLane } from "./checkout.js";
@@ -89,8 +89,7 @@ export function errand({
   const cues=makeGroundCues(world);
   cues.group.visible=false;
   let routes=[],pressure=makePressure();
-  ui.phoneTip.insertAdjacentHTML("beforeend", '<kbd>T</kbd><span>Tips</span>');
-  const tipKey = ui.phoneTip.lastElementChild;
+  let facingSunny = false;
   let tip = null, tipReminded = false;
   let prompts=makeRunPrompts();
   let wetCrossings=0, extraMinutes=0, fastPick=false, elapsed=0;
@@ -201,7 +200,6 @@ export function errand({
           "</div>",
       )
       .join("");
-    tipKey.textContent = tip ? "Read tip" : "Tips";
     const total = shoppingPoints(n, asked, tip) - wetCrossings * 10;
     earned.classList.toggle("negative", total < 0);
     earned.innerHTML =
@@ -261,6 +259,8 @@ export function errand({
     asked.clear();
     tip = null;
     tipReminded = false;
+    facingSunny = false;
+    ui.prompt.classList.remove("sunny");
     points.clear();
     down = open = beerOpen = beerTexted = false;
     pressure=makePressure();nextReminder=0;delete ui.clock.dataset.pace;
@@ -289,7 +289,7 @@ export function errand({
     if (reminder) {
       const shortcut = document.createElement("kbd");
       shortcut.textContent = "T";
-      ui.messageText.append(shortcut, " to ask Sunny from Holy Foods where to find one item. A tip costs 25 points.");
+      ui.messageText.append(shortcut, " for directions to one item. −25 points.");
     }
     ui.message.hidden = false;
     ui.message.animate([{opacity:0,translate:"-50% -18px"},{opacity:1,translate:"-50% 0"}],{duration:225});
@@ -331,6 +331,8 @@ export function errand({
     return photo;
   }
   function tips() {
+    if (!facingSunny) return;
+    fx()?.tone(444, 636);
     const photo = clerkPortrait();
     const {bubble} = openThread("Sunny · Holy Foods", photo, "T");
     if (tip) {
@@ -731,7 +733,7 @@ export function errand({
     if (!tipReminded && !tip && shopping && remaining.length &&
         timeLeft(seconds) <= 150 && ui.message.hidden) {
       tipReminded = true;
-      notify("Press ", clerkPortrait(), true);
+      notify("Find Sunny from Holy Foods and press ", clerkPortrait(), true);
     }
     if(shopping && pace.remind && seconds>=nextReminder && ui.message.hidden){
       notify(nextReminder===0?"Babe, how’s the list coming along?":"Baby, why are you taking so long? I’m starving.");
@@ -844,6 +846,13 @@ export function errand({
     ui.cross.style.translate =
       down && !hand ? cursor.x + "px " + cursor.y + "px" : "0 0";
     ui.cross.classList.toggle("target", !!(down?hover:!closedLane && (focus || lane)));
+    facingSunny = !down && canAskSunny(pos, displays.shoppers.worker.person.position, yaw, pitch);
+    ui.prompt.classList.toggle("sunny", facingSunny);
+    if (facingSunny) {
+      const shortcut = tip ? "Read Sunny’s tip" : "Ask Sunny";
+      const other = hand && prompt ? " · " + prompt : "";
+      return "<kbd>T</kbd> " + shortcut + other;
+    }
     return prompt;
   }
   return {

@@ -1,3 +1,4 @@
+import { clear } from "./paths.js";
 import { counters } from "./market-data.js";
 import { aisleNumber } from "./aisles.js";
 
@@ -44,4 +45,16 @@ export function directionsFor(item) {
       ", " + half + " half of the store. Look for the " + s.name + " sign. Check either side of that rack.";
   }
   return landmarks[s.name] ?? "Look for the " + s.name + " sign.";
+}
+
+// Face the employee herself, even when she is between replenishment stops.
+// A shelf between the two of you blocks the conversation.
+export function canAskSunny(player, sunny, yaw, pitch) {
+  const x = sunny.x - player.x, z = sunny.z - player.z;
+  const distance = Math.hypot(x, z);
+  if (!distance || distance > 2.45) return false;
+  const facing = -(x * Math.sin(yaw) + z * Math.cos(yaw)) / distance;
+  const aim = Math.atan2(1.37 - player.y, distance);
+  return facing >= Math.cos(0.35) && Math.abs(pitch - aim) <= 0.43 &&
+    clear([player.x, player.z], [sunny.x, sunny.z]);
 }

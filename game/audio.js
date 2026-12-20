@@ -1,3 +1,4 @@
+import { skateTrack, tempoControl } from "./skate.js";
 import { footfall } from "./footsteps.js";
 import { chooseTrack, gameOverClip, lounge, roomMix } from "./lounge.js";
 import { pickReply, replies } from "./replies.js";
@@ -315,6 +316,11 @@ export function makeAudio(ctx) {
   }
   let beds, room, track, offset = 0, urgent = false;
   function crossfade(r){
+    if (r?.tempo) {
+      r.tempo.set(urgent, ctx.currentTime);
+      r.normal.gain.setTargetAtTime(urgent ? roomMix.suspense : roomMix.music, ctx.currentTime, roomMix.transition);
+      return;
+    }
     r?.normal?.gain.setTargetAtTime(urgent ? 0 : roomMix.music, ctx.currentTime, roomMix.transition);
     r?.suspense?.gain.setTargetAtTime(urgent ? roomMix.suspense : 0, ctx.currentTime, roomMix.transition);
   }
@@ -334,7 +340,9 @@ export function makeAudio(ctx) {
   let song;
   try { song = JSON.parse(localStorage.getItem(lastSong)); } catch {}
   async function music(r) {
-    track ??= lounge(ctx, pause, song);
+    const url = typeof __SKATE__ !== "undefined" && __SKATE__[song];
+    const fallback = () => lounge(ctx, pause, song);
+    track ??= url ? skateTrack(ctx, url).catch(fallback) : fallback();
     const score = await track;
     if (room !== r || !audible() || !inside) return;
     r.musicStarted = ctx.currentTime;
@@ -346,19 +354,24 @@ export function makeAudio(ctx) {
       source.connect(gain);
       gain.connect(r.bus);
       gain.gain.value=0;
+      if (score.recorded) r.tempo = tempoControl(source, r.musicStarted, offset, urgent);
       source.start(r.musicStarted,offset);
       r.sources.push(source);
       return gain;
     }
     r.normal=bed(score.music);
-    r.suspense=bed(score.suspense);
+    if (score.suspense) r.suspense=bed(score.suspense);
     crossfade(r);
   }
   function updateRoom() {
     if (!inside || !audible()) {
       if (!room) return;
       clearTimeout(room.timer);
-      if (room.period) offset = (offset + ctx.currentTime - room.musicStarted) % room.period;
+      if (room.period) {
+        const played = room.tempo?.elapsed(ctx.currentTime) ??
+          (offset + ctx.currentTime - room.musicStarted);
+        offset = played % room.period;
+      }
       room.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.028);
       for (const source of room.sources) source.stop(ctx.currentTime + 0.145);
       room = null;

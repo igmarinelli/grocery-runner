@@ -368,11 +368,9 @@ async function run() {
     if (mode === "play")
       dialog(
         "pause",
-        "Controls",
-        "Take a breath",
-        market
-          ? "The clock keeps running. Aim and press E to take an item. Look down and press E to pack it. Point at an item in the basket to take it back. R opens and closes the freezer. F texts your wife. T asks the clerk for one location (25 pts). M mutes audio."
-          : "The clock keeps running. Move with WASD and aim with the mouse or arrow keys. Press E at the shelf or look down and press E at the basket. Pay at lane 3 on your right. Press M to toggle sound.",
+        "Quick break",
+        "You paused. Her hunger didn’t.",
+        "The clock’s still running.",
         "Resume",
         "Restart run",
         play,
@@ -772,7 +770,6 @@ async function run() {
     if (e.code === "KeyR") market?.freezer();
 
     if (market && e.code === "KeyT") {
-      fx?.tone(444, 636);
       market.tips();
     }
     if (e.code === "KeyF") {

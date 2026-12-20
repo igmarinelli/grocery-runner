@@ -14,6 +14,7 @@ function range(shape, width, height, depth, names) {
 }
 range("gable", 116, 257, 115, "Whole milk|2% milk|Oat milk");
 range("carton", 165, 92, 68, "Cheddar|Butter");
+range("greek", 180, 161.5, 180, "Greek yogurt");
 range("tub", 135, 120, 135, "Yogurt");
 range("tub", 150, 144, 150, "Ice cream");
 range(

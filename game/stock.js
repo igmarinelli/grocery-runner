@@ -181,7 +181,9 @@ export function makeStock(world, renderer) {
       const inverse=model.matrixWorld.clone().invert();
       model.traverseVisible(o=>{
         if(!o.isMesh||o.isInstancedMesh||o.isLine||o.material.visible===false)return;
-        for(const material of [edge,wash]){
+        // An opaque back-face outline turns clear wrappers into solid neon
+        // panels. Tint the film and outline the contents and seams instead.
+        for(const material of o.material.transparent ? [wash] : [edge,wash]){
           const accent=new T.Mesh(o.geometry,material);
           accent.matrixAutoUpdate=false;
           accent.matrix.multiplyMatrices(inverse,o.matrixWorld);

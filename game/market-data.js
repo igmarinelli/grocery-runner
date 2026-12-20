@@ -78,6 +78,7 @@ export const counters = [
       ["Milk", "2% milk", 449, "4484ab"],
       ["Cheese","Cheddar", 379, "e29c2a","The orange block in dairy."],
       ["Yogurt", "Yogurt", 199, "346985"],
+      ["Greek yogurt", "Greek yogurt", 329, "547aad"],
       ["Butter", "Butter", 399, "bd8829"],
     ],
   ],
@@ -139,8 +140,11 @@ export const counters = [
     ["Candles","Vanilla candle",799,"a57142"],["Candles","Cedar candle",899,"33504c"],["Candles","Rose candle",899,"973e54"]]],
   ["Seafood",-17.44,12,-Math.PI/2,2.4,"fish",[
     ["Salmon","Salmon",1099,"f18d54"],["Cod","Cod",949,"eedac1"],["Trout","Trout",799,"839698"]]],
-  ["Eggs, yogurt & berries",21.64,21.5,-Math.PI/2,4.8,"chiller",[
-    ["Eggs","Eggs",449,"f3bb75"],["Greek yogurt","Greek yogurt",329,"547aad"],["Strawberries","Strawberries",549,"b0362a"],["Orange juice","Orange juice",629,"cb8131"]]],
+  ["Eggs, veggies & berries",21.64,21.5,-Math.PI/2,4.8,"chiller",[
+    ["Eggs","Eggs",449,"f3bb75"],
+    ["Cut broccoli","Cut broccoli",349,"407339"],
+    ["Cut cauliflower","Cut cauliflower",399,"f3edd2"],
+    ["Strawberries","Strawberries",549,"b0362a"],["Orange juice","Orange juice",629,"cb8131"]]],
   ["Deli",12.3,0,0,5.2,"deli",[
     ["Turkey","Turkey",899,"b86142"],["Ham","Ham",899,"c35452"],["Salami","Salami",799,"ad4839"],["Cheese","Swiss cheese",549,"d5a540","The slices with holes at the deli."]]],
   ["Prepared foods",-18.6,0,0,5.2,"prepared",[
@@ -234,6 +238,8 @@ for (const s of counters) {
       display(-0.499, 0.617);
       break;
     case "carton":
+      display(-0.499, 0.65, s.width + 0.038);
+      break;
     case "candle":
       display(-0.545, 0.65, s.width + 0.064);
       break;
@@ -289,8 +295,10 @@ export function free(x, z) {
   );
 }
 export const money = (cents) => "$" + (cents / 100).toFixed(2);
+// Preserve the original Yogurt ID for saved lists and scores.
+export const productName = (p) => p.name === "Yogurt" ? "Regular yogurt" : p.name;
 export const label = (p) =>
-  p.family === "Corn" ? "Canned corn" : p.hint ? p.family : p.name;
+  p.family === "Corn" ? "Canned corn" : p.hint ? p.family : productName(p);
 export function makeList(history = [], rand = Math.random, targetSize) {
   const previous = history.at(-1) || [];
   const prior = previous.map((p) => p.family);
@@ -305,7 +313,10 @@ export function makeList(history = [], rand = Math.random, targetSize) {
   pool.sort((a, b) => a.cost - b.cost);
   const selected = new Set(["Bread", "Steak"]);
   function take(accept) {
-    const candidates = pool.filter(({ f }) => !selected.has(f) && accept(f));
+    const candidates = pool.filter(({ f }) =>
+      !selected.has(f) &&
+      !(f === "Yogurt" && selected.has("Greek yogurt")) &&
+      !(f === "Greek yogurt" && selected.has("Yogurt")) && accept(f));
     const next = candidates.find(({ f }) => !repeats(f)) ?? candidates[0];
     if (next) selected.add(next.f);
   }
@@ -369,7 +380,7 @@ export function review(
   for (const p of missed) deduct("Missing " + label(p), 125);
   const gifts=extra.filter(p=>p.kind==="flowers"||p.kind==="candle");
   const impulse=extra.filter(p=>!gifts.includes(p));
-  for (const p of impulse) deduct("Extra " + p.name, 65);
+  for (const p of impulse) deduct("Extra " + productName(p), 65);
   deduct("Gifts · no points",25*gifts.length);
   deduct("Clerk tip", tip ? tipCost : 0);
   deduct("Texts", Array.isArray(asks) ? asks.reduce((total,f)=>total+textCost(f),0) : asks * 10);

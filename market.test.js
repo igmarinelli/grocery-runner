@@ -23,6 +23,7 @@ test("controlled lists vary in size, department, family and variant", () => {
     const f = l.map((p) => p.family);
     assert.ok(f.length >= 8 && f.length <= 12 && f.length !== prior.length);
     assert.equal(new Set(f).size, l.length);
+    assert.ok(!(f.includes("Yogurt") && f.includes("Greek yogurt")));
     assert.ok(
       f.filter((k) => prior.some((p) => k === p.family)).length <=
         Math.floor(0.7 * l.length),
@@ -134,4 +135,17 @@ test("only missing or incorrect requests fail checkout, even at zero points", ()
       assert.deepEqual(wrong.wrong,[[other,p]]);
     }
   }
+});
+
+test("the two yogurts are adjacent in Dairy and only the named type counts", () => {
+  const yogurts = goods.filter(p => /yogurt/i.test(p.name));
+  assert.deepEqual(yogurts.map(label), ["Regular yogurt", "Greek yogurt"]);
+  const [plain, greek] = yogurts;
+  assert.equal(plain.station, greek.station);
+  assert.equal(counters[greek.station].name, "Dairy");
+  assert.equal(greek.i, plain.i + 1);
+  assert.equal(review([plain], [greek], 60).win, false);
+  assert.equal(review([greek], [plain], 60).win, false);
+  assert.deepEqual(counters.find(s=>s.kind==="chiller").products.map(label),
+    ["Eggs","Cut broccoli","Cut cauliflower","Strawberries","Orange juice"]);
 });

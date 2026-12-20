@@ -37,9 +37,9 @@ test("the western aisles group personal care and household products opposite pro
   );
 });
 
-test("all 162 products retain a walkable approach, including both long shelf faces", () => {
-  assert.equal(goods.length, 162);
-  assert.equal(new Set(goods.map((p) => p.name)).size, 162);
+test("all 164 products retain a walkable approach, including both long shelf faces", () => {
+  assert.equal(goods.length, 164);
+  assert.equal(new Set(goods.map((p) => p.name)).size, 164);
   const route = directions(entry);
   const check = (q, name) => {
     assert.ok(free(...q), name);

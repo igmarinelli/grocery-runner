@@ -1,3 +1,4 @@
+import { greekYogurt } from "./chiller.js";
 import {cardboard} from "./cardboard.js";
 import * as T from "three";
 import { packSpec } from "./packaging.js";
@@ -23,6 +24,10 @@ export function makePackages(tools) {
     const { shape, width: w, height: h, depth: d } = spec;
     const g = new T.Group();
     g.name = p.name;
+    if (shape === "greek") {
+      greekYogurt(g, tools);
+      return g;
+    }
     if (p.station === 23 || p.station === 27) {
       care(p, spec, g, tools);
       return g;

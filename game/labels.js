@@ -5,7 +5,7 @@ import { houseLabel } from "./house-label.js";
 import milk from "./assets/Dairy.png";
 import * as T from "three";
 import art from "./assets/Groceries.png";
-import { counters } from "./market-data.js";
+import { counters, productName } from "./market-data.js";
 export async function packageArt(paint) {
   const photo = await new T.ImageLoader().loadAsync(art);
   const dairy = await new T.ImageLoader().loadAsync(milk);
@@ -63,6 +63,7 @@ export async function packageArt(paint) {
       }
       band(bg, 0, h);
       if (i < 0) {
+        const cell = p.name === "Butter" ? 5 : p.i;
         band(cream, 10, 140);
         line(
           p.i === 1 ? "Harvest Mill" : "Clover Hill",
@@ -70,11 +71,11 @@ export async function packageArt(paint) {
           "italic bold 50px Georgia",
           ink,
         );
-        line(p.name.toUpperCase(), 108, "italic 800 78px Race", ink);
+        line(productName(p).toUpperCase(), 108, "italic 800 78px Race", ink);
         c.drawImage(
           dairy,
-          (p.i % 3) * 512 + 4,
-          Math.floor(p.i / 3) * 512 + 4,
+          (cell % 3) * 512 + 4,
+          Math.floor(cell / 3) * 512 + 4,
           504,
           504,
           0,

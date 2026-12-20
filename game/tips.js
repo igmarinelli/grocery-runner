@@ -22,15 +22,20 @@ const landmarks = {
   "Pastry": "Back wall, between dairy and prepared foods. Look for Pastry.",
 };
 const chiller = {
-  Eggs: "Far left, beside the Greek yogurt.",
-  "Greek yogurt": "Between the eggs and the strawberries.",
-  Strawberries: "Between the Greek yogurt and the orange juice.",
+  Eggs: "Far left, beside the cut broccoli.",
+  "Cut broccoli": "Between the eggs and the cut cauliflower.",
+  "Cut cauliflower": "Between the cut broccoli and the strawberries.",
+  Strawberries: "Between the cut cauliflower and the orange juice.",
   "Orange juice": "Far right, next to the strawberries.",
 };
 export function directionsFor(item) {
   const s = counters[item.station];
   if (item.family === "Cheese")
     return "Try Specialty cheese past the freezers, or the dairy and deli cases on the back wall.";
+  if (item.family === "Yogurt" || item.family === "Greek yogurt")
+    return "Dairy on the back wall. " + (item.family === "Yogurt"
+      ? "Regular yogurt is between cheddar and Greek yogurt."
+      : "Greek yogurt is between regular yogurt and butter.");
   if (s.kind === "chiller")
     return "Open fridge by the windows beside produce. " + chiller[item.name];
   if (s.kind === "box" || s.kind === "can") {

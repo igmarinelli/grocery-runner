@@ -18,7 +18,7 @@ import {
   makeList,
   review,
   money, textCost, tipCost,
-  label,
+  label, productName,
   free,
 } from "./market-data.js";
 import { radar } from "./paths.js";
@@ -526,7 +526,7 @@ export function errand({
     if (idx < 0) return;
     const p = hand;
     slots[idx] = p;
-    points.show("Packed · " + p.name, packedValue);
+    points.show("Packed · " + productName(p), packedValue);
     hand = null;
     const point = new T.Vector3(
       ((idx % 4) - 1.5) * 0.094,
@@ -573,7 +573,7 @@ export function errand({
       else if (hover) {
         const p = hover;
         slots[slots.indexOf(p)] = null;
-        points.show("Removed · " + p.name, -packedValue);
+        points.show("Removed · " + productName(p), -packedValue);
         take(p, false);
       }
       return;
@@ -807,13 +807,13 @@ export function errand({
       }
       displays.highlight(hover, basket);
       prompt = hover
-        ? "<kbd>E</kbd> Take " + hover.name + " out"
+        ? "<kbd>E</kbd> Take " + productName(hover) + " out"
         : "Move past the rim to look up";
-    } else if (down) prompt = "<kbd>E</kbd> Put " + hand.name + " in basket";
+    } else if (down) prompt = "<kbd>E</kbd> Put " + productName(hand) + " in basket";
     else if (hand)
       prompt =
         "↓ Look down to stow " +
-        hand.name +
+        productName(hand) +
         (station?.id === hand.station
           ? locked
             ? " · R Open"
@@ -829,12 +829,12 @@ export function errand({
       prompt = activeDoor() ? "Opening…" : "<kbd>R</kbd> Open "+(station.kind==="beer"?"cooler":"freezer");
     else if (focus)
       prompt = slots.includes(focus)
-        ? focus.name + " in basket"
+        ? productName(focus) + " in basket"
         : !slots.includes(null)
           ? "Basket full"
           : "<kbd>E</kbd> " +
             (focus.kind === "meat" ? "Order " : "") +
-            focus.name +
+            productName(focus) +
             " · " +
             money(focus.cents);
     else if (station) prompt = "Aim at an item";

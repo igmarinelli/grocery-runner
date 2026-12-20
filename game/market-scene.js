@@ -6,6 +6,7 @@ import {makePackages} from "./packages.js";
 import {specialty} from "./specialty.js";
 import { checkout as checkoutLanes } from "./checkout.js";
 import { department } from "./departments.js";
+import { dairy } from "./dairy.js";
 import { chiller } from "./chiller.js";
 import { seafood } from "./seafood.js";
 import { impulseDisplay } from "./impulse.js";
@@ -153,6 +154,10 @@ export async function makeMarket({
     if (produce && s.id<2) poster(0, h + 0.264 + w / 12, -0.14, w, g);
     }
     if (kind === "bread") continue;
+    if (kind === "carton") {
+      dairy({s, g, box, mesh, paint, panel, stock, shade, packages});
+      continue;
+    }
     if(["chiller","deli","prepared","pastry","wine","cheesecase"].includes(kind)){
       const ctx={s,g,group,box,cyl,mesh,oval,panel,paint,metal,brushed,stock,shade,rng,lumber,warm};
       if(kind==="wine"||kind==="cheesecase"){specialty(ctx);continue;}

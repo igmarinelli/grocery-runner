@@ -28,10 +28,12 @@ test("every aisle product has a fitted package or a dedicated counter model", ()
       assert(specialized.includes(p.kind), p.name);
       continue;
     }
-    const { width, height, depth } = packSpec(p);
-    assert(width <= 0.18 && height <= 0.31 && depth <= 0.155, p.name);
+    const { shape, width, height, depth } = packSpec(p);
+    // The full-size Greek yogurt lid is circular. Allow for its full diameter.
+    const maxDepth = shape === "greek" ? width : 0.155;
+    assert(width <= 0.18 && height <= 0.31 && depth <= maxDepth, p.name);
   }
-  assert.equal(goods.filter(packed).length, 101);
+  assert.equal(goods.filter(packed).length, 102);
 });
 test("countdown extends without speeding up and sprinting through water costs ten", () => {
   assert.equal(timeLabel(remainingSeconds(0)), "5:00");

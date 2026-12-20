@@ -70,7 +70,9 @@ export async function makeMaterials({ renderer, world, paint, metal, mat }) {
 }
 export function tailor(root, maps) {
   root.traverse((o) => {
-    if (!o.isMesh || o.material.map) return;
+    // Several separate primitives share the knit. Every one needs UVs,
+    // including the second cuff after the first assigned the bump map.
+    if (!o.isMesh) return;
     const fabric = {
       "Flight jacket": maps.jacket,
       Denim: maps.jeans,
@@ -80,7 +82,7 @@ export function tailor(root, maps) {
       "Leon uniform": maps.cotton,
       "Joy uniform": maps.cotton,
     }[o.material.name];
-    if (!fabric) return;
+    if (!fabric || (o.material.map && o.material.map !== fabric)) return;
     const pos = o.geometry.attributes.position;
     const uv = [];
     for (let i = 0; i < pos.count; i++)

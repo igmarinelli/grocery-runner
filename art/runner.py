@@ -360,7 +360,7 @@ box(bag,(bx,by,.969),(.201,.029,.028),dark,.013)
 tube(body,[(.132,0,1.33,.047),(.18,0,1.31,.085),(.21,0,1.267,.074),(.23,-.005,1.199,.068),(.239,-.021,1.14,.074),(.25,-.052,1.077,.074),(.24,-.078,1.042,.05)],fabric)
 tube(arm,[(.25,-.015,1.081,.04),(.25,-.051,1.056,.081),(.244,-.10,1.057,.072),(.238,-.144,1.086,.072),(.232,-.186,1.102,.067),(.224,-.22,1.13,.061),(.215,-.285,1.162,.054),(.2,-.328,1.179,.049)],fabric)
 tube(arm,[(.207,-.292,1.164,.045),(.202,-.315,1.18,.05),(.191,-.349,1.193,.043)],rib)
-sphere(arm,(.175,-.369,1.219),(.051,.044,.068),skin,(-.39,-.27,0))
+
 # Rounded titanium iPhone Pro frame with recessed glass, a three-camera
 # cluster, flash, depth sensor, Dynamic Island and separate side keys.
 from mathutils import Euler
@@ -405,12 +405,23 @@ for x in [-.004,.004]:
     sphere(arm,phone_at(x,-.0079,.002),(.0072,.00052,.0095),inner,phone_angle)
 sphere(arm,phone_at(.003,-.008,.014),(.0021,.00052,.0045),inner,(.29,.58,.14))
 sphere(arm,phone_at(.011,-.0085,.005),(.004,.00042,.0041),back,phone_angle)
-for i in range(4):
-    z=1.19+i*.024
-    pipe(arm,[(.197,-.368,z,.82),(.197,-.399-i*.006,z+.003),(.169-i*.002,-.403-i*.007,z+.008),(.15,-.402-i*.007,z+.013,.79)],.0125,skin)
-    sphere(arm,(.15,-.402-i*.007,z+.013),(.011,.0097,.0099),skin,n=12)
-    sphere(arm,(.154,-.411-i*.007,z+.013),(.009,.0023,.0066),mat("Nail","f2be9c"),(.1,0,0),n=14)
-tube(arm,[(.139,-.355,1.192,.017),(.109,-.368,1.21,.019),(.092,-.381,1.24,.015),(.101,-.383,1.262,.007)],skin)
+# Palm tapers into the cuff behind the glass. Model the grip in phone
+# coordinates to keep the near finger pads tangent to the frosted back.
+tube(arm,[(.193,-.335,1.182,.029),(.189,-.352,1.195,.033),
+          (*phone_at(.035,.035,-.054),.031),(*phone_at(.037,.028,-.028),.025)],skin)
+sphere(arm,phone_at(.035,.026,-.025),(.032,.019,.053),skin,phone_angle,n=32)
+sphere(arm,phone_at(.057,.014,-.026),(.014,.019,.044),skin,phone_angle,n=28)
+nail=mat('Nail','ecaf94')
+for i,(z,x,r,tilt) in enumerate([(-.058,.034,.0076,.005),(-.038,.020,.0087,.004),
+                                  (-.016,.016,.0093,.002),(.007,.025,.0085,.005)]):
+    points=[(.045,.023,z-.009,1.25),(.059,.011,z-.005,1.13),
+            (.058,-.006,z-.001,1.05),(.047,-.015,z,1.0),
+            ((.047+x)/2,-.017,z+tilt*.46,.96),(x,-.016,z+tilt,.9)]
+    pipe(arm,[(*phone_at(*t[:3]),t[3]) for t in points],r,skin)
+    sphere(arm,phone_at(x,-.016,z+tilt),(r*.96,r*.89,r*.91),skin,phone_angle,n=22)
+    sphere(arm,phone_at(x+.002,-.016-r*.84,z+tilt),(r*.72,.00135,r*.55),nail,phone_angle,n=20)
+tube(arm,[(*phone_at(.026,.034,-.064),.021),(*phone_at(-.005,.027,-.045),.016),
+          (*phone_at(-.044,.020,-.022),.013),(*phone_at(-.048,.018,.002),.008)],skin)
 # Consolidate static pieces within each pivot for economical draw calls.
 b.context.view_layer.update()
 for parent in [runner,body,head,arm,wrist,bag]:

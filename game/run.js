@@ -1,22 +1,17 @@
+import { makeAudio } from "./audio.js";
 import * as T from "three";
+import { makeOpening } from "./opening.js";
+import { makeMotion } from "./motion.js";
 import { makeShop } from "./scene.js";
 const $ = (q) => document.querySelector(q);
 const clamp = T.MathUtils.clamp;
-let audio;
-function sound(from, to, length = 0.12, vol = 0.045) {
-  if (!audio) return;
-  const osc = audio.createOscillator(),
-    gain = audio.createGain(),
-    t = audio.currentTime;
-  osc.connect(gain);
-  gain.connect(audio.destination);
-  osc.frequency.setValueAtTime(from, t);
-  osc.frequency.exponentialRampToValueAtTime(to, t + length);
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(vol, t + 0.009);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-  osc.start();
-  osc.stop(t + length + 0.02);
+const itemPoints = 25;
+let audio, fx;
+function enableAudio() {
+  if (!window.AudioContext) return;
+  audio ??= new AudioContext();
+  fx ??= makeAudio(audio);
+  audio.resume().catch(() => {});
 }
 function best(value) {
   try {
@@ -34,10 +29,14 @@ const format = (t) =>
   ":" +
   ((Math.round(t * 100) % 6000) / 100).toFixed(2).padStart(5, "0");
 async function run() {
-  await document.fonts.load("800 16px DM");
+  await Promise.all([
+    document.fonts.load("800 16px DM"),
+    document.fonts.load("italic 800 24px Race"),
+  ]);
   const canvas = $("#shop");
   const { renderer, world, overlay, camera, hands, loaves, basket, held, ray } =
     await makeShop(canvas);
+  const motion = makeMotion({ camera, hands, basket, world, held, renderer });
   const ui = {};
   for (const el of document.querySelectorAll("[id]")) ui[el.id] = el;
   for (const el of document.querySelectorAll("i, #picture, #cashier")) {
@@ -46,6 +45,7 @@ async function run() {
     img.alt = "";
     el.appendChild(img);
   }
+  const opening = await makeOpening(renderer, ui);
   const clock = $("#clock span");
   const keys = new Set();
   let mode = "lobby",
@@ -58,17 +58,17 @@ async function run() {
     start = 0,
     last = 0,
     down = false,
-    step = 0,
     air = 0,
     v = 0,
     atTill = false,
     lastMouse = null,
     drag = false,
-    move = 0,
     attempt = 0,
     target = "Sourdough",
     answerTimer;
-  let dialogYes, dialogNo;
+  let dialogYes,
+    dialogNo,
+    footfall = 0;
   const pos = new T.Vector3(),
     forward = new T.Vector3(),
     right = new T.Vector3();
@@ -77,15 +77,24 @@ async function run() {
       ? "The tangy one for toast."
       : "The long one for garlic bread.";
   function setGoal() {
-    ui.clue.textContent = asked ? target : hint();
-    ui.item.textContent = stored ? "✓ Bread in basket" : "1 × Bread";
+    ui.clue.textContent = hint();
+    const carrying = Boolean(stored || inHand);
+    ui.item.textContent = carrying ? "✓ Bread" : "1 × Bread";
+    ui.points.textContent = carrying ? "+" + itemPoints + " pts" : "";
+    ui.list.classList.toggle("checked", carrying);
+    if (carrying) ui.clue.textContent = stored ? "In basket" : "In hand";
+    if (asked)
+      ui.clue.textContent =
+        target + (carrying ? (stored ? " · In basket" : " · In hand") : "");
     ui.best.textContent = best() ? "Best time  ·  " + format(best()) : "";
   }
   function stage() {
     const wide = innerWidth > 850;
-    camera.position.set(wide ? 0.483 : 0, 1.658, wide ? 1.57 : 2.33);
+    camera.position.set(wide ? 0.48 : 0, 1.658, wide ? 1.54 : 2.33);
     camera.rotation.set(-0.178, wide ? 0.49 : 0, 0, "YXZ");
     draw();
+    opening.mount();
+    opening.animate(performance.now());
   }
   function draw() {
     renderer.clear();
@@ -101,14 +110,33 @@ async function run() {
     m.quaternion.copy(m.userData.spin);
     m.scale.setScalar(1);
   }
+  function begin() {
+    if (mode !== "lobby" || ui.start.disabled) return;
+    if (ui.incoming.hidden) {
+      enableAudio();
+      fx?.ping();
+      opening.receive();
+      ui.start.disabled = true;
+      ui.course.hidden = true;
+      ui.incoming.hidden = false;
+      ui.start.querySelector("span").textContent = "Start run";
+      setTimeout(() => (ui.start.disabled = false), 660);
+    } else play();
+  }
   function play() {
-    audio ??= window.AudioContext ? new AudioContext() : null;
-    audio?.resume().catch(() => {});
+    enableAudio();
     if (mode === "end" || mode === "lobby") {
-      for (const m of loaves) reset(m);
+      fx?.inside(true);
+      footfall = 0;
+      motion.reset(attempt === 0);
+      for (const m of loaves) {
+        reset(m);
+        m.material.emissive.set(0);
+      }
+      renderer.shadowMap.needsUpdate = true;
       inHand = stored = focus = null;
       asked = down = false;
-      air = v = move = step = 0;
+      air = v = 0;
       yaw = 0;
       pitch = -0.13;
       pos.set(0, 1.604, 2.38);
@@ -118,8 +146,10 @@ async function run() {
       start = performance.now();
       setGoal();
     }
+    drag = false;
     keys.clear();
     mode = "play";
+    ui.backdrop.hidden = true;
     ui.hud.hidden = false;
     ui.finish.hidden = ui.dialog.hidden = ui.lobby.hidden = true;
     last = performance.now();
@@ -156,7 +186,7 @@ async function run() {
       () => {
         asked = true;
         setGoal();
-        sound(540, 950);
+        fx?.ping();
         ui.messageText.textContent =
           target === "Italian"
             ? "Italian, babe. The long one."
@@ -174,7 +204,7 @@ async function run() {
         "pause",
         "Controls",
         "Take a breath",
-        "Your time keeps running. Use WASD to walk. Move the mouse or use the arrow keys to aim. E picks up or returns bread. B moves it into or out of the basket. Look right for lane 3.",
+        "The clock keeps running. Move with WASD and aim with the mouse or arrow keys. Press E at the shelf or look down and press E at the basket. Pay at lane 3 on your right. Press M to toggle sound.",
         "Resume",
         "Restart run",
         play,
@@ -192,12 +222,15 @@ async function run() {
       penalty = (asked ? 10 : 0) + (bag ? 0 : 1);
     const score = Math.max(
       0,
-      Math.round(1150 / Math.pow(Math.max(1, elapsed / 10), 0.87)) - penalty,
+      itemPoints +
+        Math.round(1125 / Math.pow(Math.max(1, elapsed / 10), 0.87)) -
+        penalty,
     );
     const time = elapsed,
       prev = best();
     if (win) best(time);
     mode = "end";
+    fx?.inside(false);
     ui.dialog.hidden = ui.hud.hidden = true;
     ui.finish.hidden = false;
     ui.picture.classList.toggle("wrong", !win);
@@ -219,6 +252,7 @@ async function run() {
       "<div><strong>" +
       format(elapsed) +
       "</strong><br>" +
+      (win ? "Bread +" + itemPoints + " · " : "") +
       (penalty
         ? [asked ? "Text −10" : "", !bag ? "Bag −1" : ""]
             .filter(Boolean)
@@ -227,11 +261,11 @@ async function run() {
       '</div><div style="text-align:right">' +
       (best() ? "Best time<br><b>" + format(best()) + "</b>" : "Try again") +
       "</div>";
-    sound(win ? 352 : 285, win ? 704 : 92, 0.38);
+    fx?.tone(win ? 352 : 285, win ? 704 : 92, 0.38);
   }
   function checkout() {
     if (!stored) return;
-    sound(860, 860);
+    fx?.tone(1320, 1320, 0.21);
     dialog(
       "pay",
       "Lane 03  /  $" + (stored.name === "Italian" ? "4.49" : "6.99"),
@@ -245,25 +279,42 @@ async function run() {
   }
   function carry(m) {
     inHand = m;
-    held.add(m);
-    m.position.set(0, 0, 0);
-    m.rotation.set(0.61, 0, m.name === "Italian" ? 0.13 : 0);
-    if (m.name === "Italian") m.rotation.set(1.01, 0.36, -0.35);
-    sound(170, 245);
+    const spin =
+      m.name === "Italian"
+        ? new T.Euler(1.01, 0.36, -0.35)
+        : new T.Euler(0.61, 0, 0);
+    motion.transfer(
+      m,
+      held,
+      new T.Vector3(),
+      new T.Quaternion().setFromEuler(spin),
+      "pick",
+    );
+    fx?.touch();
+    if (!stored) {
+      setGoal();
+      fx?.tone(698, 698, 0.2, 0.031, 0.067);
+      fx?.tone(1046, 1046, 0.24, 0.026, 0.13);
+    }
     renderer.shadowMap.needsUpdate = true;
   }
   function stow() {
     if (inHand) {
       stored = inHand;
       inHand = null;
-      basket.add(stored);
-      stored.position.set(0, 0.122, 0);
-      stored.rotation.set(
+      const spin = new T.Euler(
         0.16,
         stored.name === "Italian" ? 1.26 : 0,
         stored.name === "Italian" ? -0.19 : 0,
       );
-      sound(128, 49, 0.16);
+      motion.transfer(
+        stored,
+        basket,
+        new T.Vector3(0, 0.122, 0),
+        new T.Quaternion().setFromEuler(spin),
+        "drop",
+      );
+      fx?.drop(0.18);
     } else if (stored) {
       carry(stored);
       stored = null;
@@ -277,9 +328,16 @@ async function run() {
         return;
       }
       if (pos.z < 1.91 && Math.abs(pos.x) < 1.48 && Math.cos(yaw) > 0.45) {
-        reset(inHand);
+        motion.transfer(
+          inHand,
+          world,
+          inHand.userData.original,
+          inHand.userData.spin,
+          "return",
+        );
         inHand = null;
-        sound(115, 62);
+        fx?.touch();
+        setGoal();
         renderer.shadowMap.needsUpdate = true;
       }
       return;
@@ -306,9 +364,12 @@ async function run() {
       -1.47,
       1.15,
     );
+    const sprint = has("ShiftLeft") || has("ShiftRight");
     const speed =
-      (dt * (crouch ? 1 : has("ShiftLeft") || has("ShiftRight") ? 4.6 : 2.24)) /
+      (dt * motion.speed(dt, s || f, sprint, crouch)) /
       Math.max(1, Math.hypot(s, f));
+    const px = pos.x,
+      pz = pos.z;
     forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     right.set(Math.cos(yaw), 0, -Math.sin(yaw));
     const dx = (f * forward.x + s * right.x) * speed,
@@ -317,6 +378,7 @@ async function run() {
     const free = (x, z) => x < 3.033 || z < 1.93 || z > 5.09;
     if (free(pos.x + dx, pos.z)) pos.x = clamp(pos.x + dx, -3.56, 3.54);
     if (free(pos.x, pos.z + dz)) pos.z = clamp(pos.z + dz, 0.837, 5.067);
+    const airborne = air > 0;
     v -= dt * 9.81;
     air += v * dt;
     if (air <= 0) {
@@ -324,40 +386,31 @@ async function run() {
       air = 0;
     }
     pos.y = T.MathUtils.damp(pos.y, crouch ? 1.21 : 1.602, 12, dt);
-    step += Math.hypot(dx, dz) * 5.8;
-    move = T.MathUtils.damp(move, f || s ? 1 : 0, 9, dt);
-    camera.position.copy(pos);
-    camera.position.y += air + 0.014 * Math.sin(step) * move;
-    camera.rotation.set(pitch, yaw, 0, "YXZ");
-    camera.updateMatrixWorld();
-    down = pitch < -0.79;
-    const look = T.MathUtils.smoothstep(-pitch, 0.52, 1.01);
-    basket.position.set(
-      -0.29 * (1 - look),
-      -0.425 + 0.289 * look + move * 0.007 * Math.sin(step),
-      -0.504 - 0.09 * look,
+    const state = motion.update(
+      dt,
+      now,
+      pos,
+      pitch,
+      yaw,
+      air,
+      Math.hypot(pos.x - px, pos.z - pz),
+      s,
     );
-    basket.rotation.set(
-      0.18 + look * 0.616,
-      0.22 * (1 - look),
-      0.02 * Math.sin(step) * move,
-    );
-    held.position.set(
-      Math.min(0.27, 0.19 * hands.aspect),
-      -0.136 + 0.014 * move * Math.sin(step),
-      -0.558,
-    );
-    held.rotation.y = 0.27 + Math.sin(now * 0.0018) * 0.04;
+    if (air === 0) {
+      footfall += Math.hypot(pos.x - px, pos.z - pz);
+      if (airborne || footfall > 0.65 + state.rush * 0.33) {
+        fx?.step(state.rush);
+        footfall = 0;
+        if (airborne && stored) fx?.drop(0.03);
+      }
+    }
+    down = state.down;
+    ui.clock.style.setProperty("--rush", state.rush.toFixed(2));
     const close = pos.z < 1.91 && Math.abs(pos.x) < 1.48;
     atTill = pos.x > 1.91 && Math.abs(pos.z - 3.51) < 1.55 && forward.x > 0.22;
     const dir = Math.atan2(3.55 - pos.x, pos.z - 3.51) + yaw;
     ui.guide.hidden = !stored || down || atTill;
-    ui.guide.textContent =
-      Math.cos(dir) > 0.88
-        ? "Lane 3   ↑"
-        : Math.sin(dir) > 0
-          ? "Lane 3   →"
-          : "←   Lane 3";
+    ui.guide.style.setProperty("--angle", dir + "rad");
     ray.setFromCamera({ x: 0, y: 0 }, camera);
     const hit = ray.intersectObjects(loaves, false)[0];
     const point = ray.ray.at(
@@ -407,25 +460,35 @@ async function run() {
     );
     const prompt = inHand
       ? down
-        ? "E  ·  Stow " + inHand.name
-        : canReturn
-          ? "E  ·  Return loaf    /    B  ·  Stow in basket"
-          : "Look down and press E to stow  ·  or B"
+        ? "<kbd>E</kbd> Put " + inHand.name + " in basket"
+        : '<span class="drop">↓</span> Look down to put it away' +
+          (canReturn ? '<span class="secondary"><kbd>E</kbd>Return</span>' : "")
       : stored
         ? down
-          ? "E  ·  Take " + stored.name + " out"
+          ? "<kbd>E</kbd> Take " + stored.name + " out"
           : atTill
-            ? "E  ·  Check out at lane 3"
-            : "Follow lane 3  ·  B to retrieve bread"
+            ? "<kbd>E</kbd> Check out"
+            : ""
         : focus
-          ? "E  ·  Pick up " + focus.name
+          ? "<kbd>E</kbd> Pick up " + focus.name
           : close
-            ? "Aim at a loaf  ·  Mouse or arrow keys"
-            : "Walk up to the bread  ·  W A S D";
-    if (ui.prompt.textContent !== prompt) ui.prompt.textContent = prompt;
+            ? "Aim at a loaf"
+            : "Walk up to the bread";
+    if (ui.prompt.innerHTML !== prompt) {
+      ui.prompt.innerHTML = prompt;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        ui.prompt.animate(
+          [
+            { opacity: 0.4, transform: "translateY(5px)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 125, easing: "ease-out" },
+        );
+    }
     clock.textContent = format((now - start) / 1000);
   }
   function frame(now) {
+    if (mode === "lobby") opening.animate(now);
     if (mode === "play") {
       tick(Math.max(0, Math.min(0.06, (now - last) / 1000)), now);
       draw();
@@ -433,15 +496,24 @@ async function run() {
     last = now;
     requestAnimationFrame(frame);
   }
-  ui.start.onclick = ui.again.onclick = play;
+  ui.start.onclick = begin;
+  ui.again.onclick = play;
   ui.yes.onclick = () => dialogYes();
   ui.no.onclick = () => dialogNo();
   addEventListener("keydown", (e) => {
     if (e.metaKey || e.altKey || (e.ctrlKey && e.code !== "ControlLeft"))
       return;
     if (e.repeat) return;
+    if (e.code === "KeyM") {
+      enableAudio();
+      ui.muted.hidden = !fx?.toggle();
+      return;
+    }
     if (mode === "lobby" || mode === "end") {
-      if (e.code === "Enter") play();
+      if (e.code === "Enter") {
+        e.preventDefault();
+        mode === "lobby" ? begin() : play();
+      }
       return;
     }
     if (mode !== "play") {
@@ -458,12 +530,15 @@ async function run() {
     e.preventDefault();
     keys.add(e.code);
     if (e.code === "KeyE") action();
-    if (e.code === "KeyB") stow();
-    if (e.code === "KeyF") phone();
+
+    if (e.code === "KeyF") {
+      fx?.tone(444, 636);
+      phone();
+    }
     if (e.code === "Escape") pause();
     if (e.code === "Space" && air === 0) {
       v = 2.1;
-      sound(111, 55);
+      fx?.tone(111, 55);
     }
   });
   addEventListener("keyup", (e) => keys.delete(e.code));
@@ -501,7 +576,7 @@ async function run() {
   setGoal();
   stage();
   ui.start.disabled = false;
-  ui.start.textContent = "Start run   →";
+  ui.start.querySelector("span").textContent = "Play";
   requestAnimationFrame(frame);
 }
 run().catch((e) => {

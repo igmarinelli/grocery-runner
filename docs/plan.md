@@ -32,7 +32,7 @@ The first four stages total **20–37 engineering days**. Live rooms add roughly
 
 ## 3. What the player actually does
 
-Use the [Aislewise](https://aislewise.igma.app/) family resemblance in the lobby and receipt. Use DM Sans, warm off-white, deep green, compact icons and one main action. In the store, keep the center clear. Show elapsed time, count, a short list and a small lower-left rotating map centered on the runner. Limit it to the nearby aisles and nearby rival pins. Never show the entire route in play.
+Keep the deep green, warm off-white and DM Sans of [Aislewise](https://aislewise.igma.app/). Give the race its own slanted wordmark, lime accents and Barlow Condensed headings. Show the runner waiting with a basket. Play triggers a notification and his glance at the list. Start run begins the clock. Keep extra controls out of the opening hints. In the store, keep the center clear. Show elapsed time, count, a short list and a small lower-left rotating map centered on the runner. Limit it to the nearby aisles and nearby rival pins. Never show the entire route in play.
 
 | Input | Result |
 |---|---|
@@ -40,7 +40,11 @@ Use the [Aislewise](https://aislewise.igma.app/) family resemblance in the lobby
 | E | Highlight one reachable facing. Pick it up, look down and stow it. Retrieve any basket item, return it to its shelf or recover a spill. Show the current verb before pressing. |
 | F | Open phone and review the list for free. Confirming a new question costs 10 points. Reading an answer again and incoming calls are free. |
 | R | Toggle the targeted freezer door. Show a small cold-air cue until closed. |
-| C or Left Ctrl, Space | Toggle crouch with C or hold Ctrl where supported. Avoid Command and browser shortcuts. A small jump jostles groceries with a soft clink. Remap inputs and offer reduced motion. |
+| C or Left Ctrl, Space | Hold C or Ctrl where supported. Avoid Command and browser shortcuts. A small jump jostles groceries with a soft clink. Remap inputs and offer reduced motion. |
+
+**Checklist and sound.** Tick the requested category on pickup and show a small provisional award. Keep the same credit through basket transfers. Reverse it on return or loss, then check the exact variant at home. The bakery trial uses 25 points. Balance multiple requests against the full route benchmark. Keep a quiet store murmur under foreground interactions. Give packaging, basket contact, footsteps, freezer glass, spills, phone and payment distinct cues. Lower the ambience during dialogue and provide a mute control. The current bakery uses synthesized sound. Audition licensed supermarket recordings for the full store.
+
+**Visual review.** Reopen the saved Blender file and inspect the color view and both phone poses. Check the in-game screen at desktop and narrow widths, then review the item in hand, basket and both verdicts after animations settle.
 
 **Guidance.** Find the nearest three unresolved requests by walking distance. Project one dim chevron for each toward the first reachable turn, strongest for the closest. Spread coincident directions slightly. Recompute at junctions, fade near the department, never reveal the exact shelf. Reduce to two, one and zero as items enter the basket. Use category matches so arrows cannot spoil a hidden variety. Removing an item restores its cue.
 

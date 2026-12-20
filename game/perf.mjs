@@ -9,13 +9,15 @@ try {
   p.setDefaultTimeout(7500);
   await p.goto(pathToFileURL("dist/Bakery-run.html").href);
   await p.click("#start");
+  await p.waitForSelector("#incoming:visible");
+  await p.click("#start");
   await p.waitForSelector("#hud:visible");
   await p.waitForTimeout(1200);
   await p.keyboard.down("ArrowRight");
   await p.keyboard.down("w");
   console.log(
     await p.evaluate(async () => {
-      const ctx = document.querySelector("canvas").getContext("webgl2");
+      const ctx = document.querySelector("#shop").getContext("webgl2");
       const name = ctx.getParameter(
         ctx.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL,
       );

@@ -17,6 +17,7 @@ export async function makeShop(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
+    alpha: true,
     powerPreference: "high-performance",
   });
   renderer.shadowMap.enabled = true;
@@ -594,15 +595,15 @@ export async function makeShop(canvas) {
   key.position.set(-1, 3, 2);
   overlay.add(key);
   const basket = group(0, 0, 0, overlay);
-  box(0, 0, 0, 0.434, 0.014, 0.305, pine, basket, 0.005);
+  box(0, 0, 0, 0.434, 0.014, 0.305, 0x11855b, basket, 0.005);
   for (const i of [-1, 1]) {
     for (let j = -9; j <= 9; j++)
-      box(j * 0.023, 0.093, i * 0.147, 0.012, 0.185, 0.008, green, basket);
+      box(j * 0.023, 0.093, i * 0.147, 0.012, 0.185, 0.008, 0x037651, basket);
     for (let j = -6; j <= 6; j++)
-      box(i * 0.211, 0.093, j * 0.023, 0.008, 0.185, 0.012, green, basket);
+      box(i * 0.211, 0.093, j * 0.023, 0.008, 0.185, 0.012, 0x037651, basket);
     for (let y of [0.022, 0.097, 0.171]) {
-      box(0, y, i * 0.147, 0.438, 0.019, 0.018, pine, basket);
-      box(i * 0.212, y, 0, 0.018, 0.019, 0.309, pine, basket);
+      box(0, y, i * 0.147, 0.438, 0.019, 0.018, 0x11855b, basket);
+      box(i * 0.212, y, 0, 0.018, 0.019, 0.309, 0x11855b, basket);
     }
     box(
       i * 0.211,

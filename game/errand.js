@@ -546,6 +546,16 @@ export function errand({
       lastGuide = now;
     }
     if(cues.group.visible)cues.update(pos,yaw,routes,now);
+    // Keep instructions clear of the projected route, including when a
+    // short sightline forces a marker down toward the bottom of the view.
+    const raised = ui.prompt.classList.contains("aboveCues");
+    const nearPrompt = cues.group.visible && cues.group.children.some(marker=>{
+      if(!marker.visible)return false;
+      projected.copy(marker.position).project(camera);
+      return projected.z<1 && projected.y< (raised ? -.53 : -.59)
+        && projected.y> -1.04 && Math.abs(projected.x)<.38;
+    });
+    ui.prompt.classList.toggle("aboveCues", nearPrompt);
     let prompt = "";
     if (down && !hand) {
       basket.updateWorldMatrix(true, true);

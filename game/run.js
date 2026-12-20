@@ -284,7 +284,8 @@ async function run() {
       pos.set(0, 1.604, 2.38);
       if (market) {
         market.reset(mode === "retry");
-        pitch = -0.018;
+        // Frame the first turn above the basket handle and the prompt.
+        pitch = -0.18;
         yaw = 0.32;
       }
       target = attempt++ % 2 ? "Italian" : "Sourdough";

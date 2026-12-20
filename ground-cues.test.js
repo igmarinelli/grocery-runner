@@ -38,7 +38,7 @@ test("radar returns routes without DOM markers, and duplicate turns stay separat
   const ui = { radar: { getContext: () => canvas } };
   const camera = new T.PerspectiveCamera(52, 1.6, 0.025, 72);
   camera.position.set(entry[0], 1.602, entry[1]);
-  camera.rotation.set(-0.018, 0.32, 0, "YXZ");
+  camera.rotation.set(-0.18, 0.32, 0, "YXZ");
   camera.updateMatrixWorld();
   const cues = makeGroundCues(new T.Scene());
   for (const n of [4, 3, 2, 1, 0]) {
@@ -48,7 +48,7 @@ test("radar returns routes without DOM markers, and duplicate turns stay separat
     assert.equal(active.length, n ? Math.min(n, 3) : 1);
     for (const [index, m] of active.entries()) {
       const point = m.position.clone().project(camera);
-      assert.ok(Math.abs(point.x) < 0.94 && point.y < 0 && point.y > -0.95);
+      assert.ok(Math.abs(point.x) < 0.94 && point.y < 0 && point.y > -0.57);
       if (index)
         assert.ok(m.material.opacity < active[index - 1].material.opacity);
     }

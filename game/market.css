@@ -366,3 +366,5 @@
 .market #lobby:has(#loading:not([hidden])) #start{visibility:hidden}
 .market #incoming{align-items:flex-start}
 .market #title .records{font:800 13px DM;letter-spacing:.04em}
+
+.market #prompt.aboveCues {bottom:34%}

@@ -1,3 +1,4 @@
+import { runs, runForSize, itemRange, bestByName } from "./difficulty.js";
 import { randomNickname, validateNickname } from "./nickname.js";
 import { localRivals, practiceRows } from "./rivals.js";
 import { goods } from "./market-data.js";
@@ -17,7 +18,7 @@ export function scoreboard(ui, format, read, save) {
   // in the HttpOnly cookie. A local score keeps the name used on that run.
   const cached = read("nickname", "");
   let current = 8,
-    display = 8,
+    display,
     identity = validateNickname(cached) ? "" : cached.trim(),
     publicIdentity = "",
     run = null,
@@ -52,22 +53,21 @@ export function scoreboard(ui, format, read, save) {
     return read("scores" + size, []);
   }
   function draw(rows, hosted, rivals) {
-    if (!hosted && display && rows.length < 5) {
-      const key = "rivals" + display;
-      const targets = read(key, null) ?? localRivals(display);
-      save(key, targets);
-      rivals = practiceRows(display, targets.slice(0, 5 - rows.length));
+    const run = runs.find(r => r.id === display);
+    if (!hosted && rows.length < 5) {
+      const targets = (run?.sizes ?? [8,9,10,11,12]).flatMap(size => {
+        const key = "rivals" + size;
+        const saved = read(key, null) ?? localRivals(size);
+        save(key, saved);
+        return practiceRows(size, saved);
+      });
+      rivals = bestByName(targets).slice(0,5);
     }
+    const count = rows[0]?.total ?? rows.length;
     table.querySelector("small").textContent =
-      (hosted ? "Public" : "This browser") +
-      "  /  " +
-      (display ? display + " items" : "Best per player");
-    if (hosted && !display) {
-      const count = rows[0]?.total ?? rows.length;
-      table.querySelector("small").textContent =
-        "Global  /  " + count + (count === 1 ? " ranked player" : " ranked players") +
-        "  /  Personal bests";
-    }
+      (hosted ? "Public" : "This browser") + "  /  " +
+      (run ? itemRange(run) : "Global") + "  /  " +
+      count + (count === 1 ? " ranked player" : " ranked players");
     const host = table.querySelector(".scores");
     host.replaceChildren();
 
@@ -105,22 +105,28 @@ export function scoreboard(ui, format, read, save) {
       });
     }
   }
-  async function show(n) {
-    display = n;
-    for (const b of buttons) b.classList.toggle("chosen", +b.value === n);
+  async function show(value) {
+    const run = typeof value === "number" ? runForSize(value) : runs.find(r=>r.id===value);
+    const tier = run?.id ?? "global";
+    display = tier;
+    for (const b of buttons) {
+      b.classList.toggle("chosen", b.value === tier);
+      b.setAttribute("aria-pressed", String(b.value === tier));
+    }
     if (!table.open) table.showModal();
-    draw(n ? local(n) : [localBest()].filter(Boolean), false);
+    const localRows = (run?.sizes ?? [8,9,10,11,12]).flatMap(size => local(size));
+    draw(bestByName(localRows).slice(0,20), false);
     if (online)
       try {
-        const { rows, rivals } = await api("board?size=" + (n || "global"));
-        if (display === n) draw(rows, true, rivals);
+        const { rows, rivals } = await api("board?size=" + tier);
+        if (display === tier) draw(rows, true, rivals);
       } catch {}
   }
-  for (const n of [0, 8, 9, 10, 11, 12]) {
+  for (const { id, title } of [{ id: "global", title: "Global" }, ...runs]) {
     const button = document.createElement("button");
-    button.value = n;
-    button.textContent = n ? n + " items" : "Global";
-    button.onclick = () => show(n);
+    button.value = id;
+    button.textContent = title;
+    button.onclick = () => show(id);
     buttons.push(button);
     table.querySelector("nav").append(button);
   }
@@ -128,7 +134,7 @@ export function scoreboard(ui, format, read, save) {
     const b = document.createElement("button");
     b.className = "records";
     b.textContent = "Leaderboard";
-    b.onclick = () => show(current);
+    b.onclick = () => show(where === ui.best ? "global" : current);
     where.insertAdjacentElement("afterend", b);
     return b;
   }

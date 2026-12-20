@@ -1,3 +1,4 @@
+import { runs, bestByName } from "../game/difficulty.js";
 import { challenge } from "./challenge.js";
 import { remainingSeconds } from "../game/clock.js";
 import { randomNickname, validateNickname } from "../game/nickname.js";
@@ -23,14 +24,14 @@ export default {
       ?.match(/(?:^|; *)runner=([a-f0-9-]{36})(?:;|$)/)?.[1];
     // One ranked result per player, across every list size. Include the
     // requesting player's row even if it is outside the first page.
-    const globalBoard = async () =>
+    const rankedBoard = async (min = 8, max = 12) =>
       (
         await db(
           `
       WITH runs AS (
         SELECT player,points,ms,size,finished,
           ROW_NUMBER() OVER(PARTITION BY player ORDER BY points DESC,ms,finished,id) AS choice
-        FROM attempts WHERE points IS NOT NULL
+        FROM attempts WHERE points IS NOT NULL AND size BETWEEN ? AND ?
       ), ranked AS (
         SELECT *,COUNT(*) OVER() AS total,
           ROW_NUMBER() OVER(ORDER BY points DESC,ms,finished,player) AS place
@@ -39,6 +40,7 @@ export default {
       SELECT nickname,points,ms,size,place,total,player=? AS mine
       FROM ranked JOIN players ON player=players.id
       WHERE place<=20 OR player=? ORDER BY place`,
+          min, max,
           token ?? "",
           token ?? "",
         ).all()
@@ -52,25 +54,21 @@ export default {
       ).results;
     const path = u.pathname;
     if (path === "/api/board" && req.method === "GET") {
-      if (u.searchParams.get("size") === "global") {
-        const rows = await globalBoard();
-        // Keep computer targets separate from player ranks. Mirror the
-        // global rule of one best performance per name across list sizes.
-        const best = new Map();
-        if (rows.length < 5) {
-          const targets = await db("SELECT nickname, ms, size FROM rivals").all();
-          for (const target of targets.results) {
-            const [rival] = practiceRows(target.size, [target]);
-            if (!rival) continue;
-            const prev = best.get(rival.nickname);
-            if (!prev || rival.points > prev.points ||
-              (rival.points === prev.points && rival.ms < prev.ms))
-              best.set(rival.nickname, rival);
-          }
-        }
-        const rivals = [...best.values()].sort((a,b) => b.points - a.points || a.ms - b.ms);
-        return reply({ rows, rivals });
+      const tier = u.searchParams.get("size");
+      const run = runs.find(r => r.id === tier);
+      if (tier === "global" || run) {
+        const sizes = run?.sizes ?? [8, 9, 10, 11, 12];
+        const min = sizes[0], max = sizes.at(-1);
+        const rows = await rankedBoard(min, max);
+        if (rows.length >= 5) return reply({ rows, rivals: [] });
+        const targets = await db(
+          "SELECT nickname, ms, size FROM rivals WHERE size BETWEEN ? AND ?",
+          min, max,
+        ).all();
+        const rivals = bestByName(targets.results.flatMap(t => practiceRows(t.size, [t])));
+        return reply({ rows, rivals: rivals.slice(0, 5) });
       }
+      // Keep old numeric URLs available to already-open builds.
       const size = Number(u.searchParams.get("size"));
       if (!Number.isInteger(size) || size < 8 || size > 12) return bad();
       const rows = await board(size);
@@ -244,7 +242,7 @@ export default {
     ).first();
     if (!saved) return bad();
     const global = result.win
-      ? (await globalBoard()).find((r) => r.mine)
+      ? (await rankedBoard()).find((r) => r.mine)
       : null;
     return reply({
       global,

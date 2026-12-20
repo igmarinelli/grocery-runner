@@ -594,3 +594,31 @@ body:has(#dialog.conversation:not([hidden])) #playerReply { left: 25% }
   margin:0 2px 2px;
   vertical-align:1px;
 }
+
+.runLabel{margin:14px 0 7px}
+.runPicker{position:relative;color:var(--accent)}
+.runPicker:has([value="weekly"]:checked){color:#ffcc58}
+.runPicker:has([value="haul"]:checked){color:#ff8a61}
+.runPicker svg{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none}
+.runPicker .meter{left:14px}
+.runPicker .chevron{right:14px}
+.runPicker:not(:has([value="haul"]:checked)) .high,
+.runPicker:has([value="quick"]:checked) .mid{opacity:.22}
+#difficulty{
+  appearance:none;width:100%;height:46px;color:var(--chalk);background:#0b1412df;
+  border:1px solid #ffffff59;border-radius:6px;cursor:pointer;color-scheme:dark;
+  padding:0 33px 0 44px;font:750 clamp(13px,1vw,15px) DM
+}
+#difficulty:hover{border-color:currentColor}
+#difficulty:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.market #title:has(#profile:not([hidden])) h1{width:min(39vw,58vh,715px)}
+.market #title:has(#profile:not([hidden])):has(#challenge:not([hidden])) h1{width:min(34vw,44vh)}
+@media(max-height:740px){
+  .market #profile{margin:8px 0 12px}
+  .market #nickname{padding-block:7px}
+  .market #shuffle,.market #difficulty{min-height:39px;height:39px}
+  .market .runLabel{margin:9px 0 5px}
+  .market .nameRow{margin-top:5px}
+  .market #title:has(#profile:not([hidden])) h1{width:min(37vw,50vh)}
+  .market #title:has(#profile:not([hidden])):has(#challenge:not([hidden])) h1{width:min(32vw,36vh)}
+}

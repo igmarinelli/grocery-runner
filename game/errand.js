@@ -1,3 +1,4 @@
+import { runs, runSession, runForSize, itemRange } from "./difficulty.js";
 import { directionsFor, canAskSunny } from "./tips.js";
 import {results} from "./results.js";
 import { remainingSeconds } from "./clock.js";
@@ -137,8 +138,18 @@ export function errand({
       localStorage.setItem(key + k, JSON.stringify(v));
     } catch {}
   };
+  const session = runSession();
+  const sharedSize = Number(ui.challenge.dataset.size);
+  for (const run of runs) {
+    const title = [run.title, run.difficulty, itemRange(run)].join("  ·  ");
+    ui.difficulty.add(new Option(title, run.id));
+  }
+  let selected = runForSize(sharedSize) ?? runs[0];
+  ui.difficulty.value = selected.id;
+  const chooseSize = () => selected.sizes.includes(sharedSize) && location.pathname.startsWith("/challenge/")
+    ? sharedSize : session.size(selected);
   let history = read("history", []),
-    list = makeList(history,Math.random,Number(ui.challenge.dataset.size)),
+    list = makeList(history, Math.random, chooseSize()),
     remaining = list;
   let slots = Array(16).fill(null),
     hand = null,
@@ -221,6 +232,11 @@ export function errand({
   const resultScreen=results(ui,board);
   brief();
   ui.nickname.value = board.nickname || randomNickname();
+  ui.difficulty.onchange = () => {
+    selected = runs[ui.difficulty.selectedIndex];
+    list = makeList(history, Math.random, chooseSize());
+    brief();
+  };
   ui.shuffle.onclick=()=>{
     let name;
     do {name=randomNickname()} while (name===ui.nickname.value);
@@ -229,7 +245,7 @@ export function errand({
   };
   ui.nickname.oninput=()=>ui.nameError.hidden=true;
   async function prepare() {
-    list = await board.prepare(list,ui.nickname.value,resultScreen.size);
+    list = await board.prepare(list, ui.nickname.value, list.length);
     ui.nickname.value=board.nickname;
     request=assignment(listNumber++);
     save("listNumber",listNumber);
@@ -238,6 +254,7 @@ export function errand({
   function reset(retry) {
     board.start(retry, list.length);
     if (!retry) {
+      session.start(selected);
       history = [
         ...history,
         list.map(({ family, name }) => ({ family, name })),
@@ -276,7 +293,7 @@ export function errand({
   }
   function next() {
     resultScreen.next();
-    list = makeList(history,Math.random,resultScreen.size);
+    list = makeList(history, Math.random, chooseSize());
     brief();
   }
   function notify(text, clerkPhoto, reminder = false) {

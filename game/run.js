@@ -248,12 +248,12 @@ async function run() {
     enableAudio();
     ui.start.disabled=true;
     if(market){
-      ui.nickname.disabled=ui.shuffle.disabled=true;
+      ui.difficulty.disabled=ui.nickname.disabled=ui.shuffle.disabled=true;
       ui.start.querySelector("span").textContent="Getting list…";
       try{await market.prepare()}catch(error){
         ui.nameError.textContent=error.message;
         ui.nameError.hidden=false;
-        ui.nickname.disabled=ui.shuffle.disabled=ui.start.disabled=false;
+        ui.difficulty.disabled=ui.nickname.disabled=ui.shuffle.disabled=ui.start.disabled=false;
         ui.start.querySelector("span").textContent="Play";
         ui.nickname.focus();ui.nickname.select();
         return;
@@ -716,16 +716,17 @@ async function run() {
     mode="lobby";
     ui.lobby.hidden=ui.backdrop.hidden=false;
     ui.incoming.hidden=ui.finish.hidden=true;
-    ui.nickname.disabled=ui.shuffle.disabled=ui.start.disabled=false;
+    ui.difficulty.disabled=ui.nickname.disabled=ui.shuffle.disabled=ui.start.disabled=false;
     market.hideCues();
+    ui.profile.hidden=false;
+    ui.start.querySelector("span").textContent="Play";
     stage();
-    begin();
   };
   ui.yes.onclick = () => dialogYes();
   ui.no.onclick = () => dialogNo();
   addEventListener("keydown", (e) => {
     if(document.querySelector("#rankings[open]"))return;
-    if(e.target.matches("input")){
+    if(e.target.matches("input,select")){
       if(e.target===ui.nickname&&e.key==="Enter"&&!e.repeat){e.preventDefault();begin()}
       return;
     }

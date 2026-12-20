@@ -336,6 +336,8 @@ try {
   await key("Escape");
   const firstCrowd = await p.evaluate(() => window.inspectMarket.shoppers);
   await p.click("#again");
+  await p.waitForSelector("#difficulty:visible");
+  await p.click("#start");
   await p.click("#start");
   await p.waitForSelector("#hud:visible");
   const nextCrowd = await p.evaluate(() => window.inspectMarket.shoppers);

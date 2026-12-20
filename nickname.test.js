@@ -303,3 +303,31 @@ test("scoreboard rejects conflicts, remembers accepted names and keeps offline s
   assert.equal(win.challenge, "/challenge/demo");
   assert.equal(saved.scores8[0].points, 730);
 });
+
+test("tier leaderboards group historical lengths before choosing each player's best", async (t) => {
+  const sqlite = process.getBuiltinModule?.("node:sqlite");
+  if (!sqlite) return t.skip("Requires Node with built-in SQLite");
+  const db = new sqlite.DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec(readFileSync(new URL("./api/schema.sql", import.meta.url), "utf8"));
+  db.exec("INSERT INTO players(id,nickname) VALUES ('1','Lemon'),('2','Pear')");
+  const insert=db.prepare("INSERT INTO attempts(id,player,wanted,created,finished,points,ms,size) VALUES(?,?,'[]',0,1,?,?,?)");
+  insert.run("a","1",765,75000,8);
+  insert.run("b","1",780,78000,9);
+  insert.run("c","1",975,62000,10);
+  insert.run("d","1",975,61000,11);
+  insert.run("e","2",780,69000,8);
+  insert.run("f","2",555,91000,12);
+  insert.run("g","2",null,31000,11);
+  const DB={ prepare: sql=>({ bind:(...args)=>({ all:()=>({results:db.prepare(sql).all(...args)}) }) }) };
+  for (const [tier,expected] of [
+    ["global",[11,8]],["quick",[8,9]],["weekly",[11]],["haul",[12]],
+  ]) {
+    const response=await worker.fetch(new Request("https://runner.test/api/board?size="+tier),{DB});
+    const {rows,rivals}=await response.json();
+    assert.deepEqual(rows.map(row=>row.size),expected);
+    assert.ok(rows.every((r,i)=>r.place===i+1&&r.total===expected.length));
+    assert.equal(new Set(rivals.map(row=>row.nickname)).size,5);
+    assert.ok(rivals.every(r=>tier==="global" || (r.size===12?"haul":r.size<10?"quick":"weekly")===tier));
+  }
+});

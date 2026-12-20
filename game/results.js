@@ -121,8 +121,5 @@ export function results(ui, board) {
     win,
     next,
     reset,
-    get size() {
-      return target?.size;
-    },
   };
 }

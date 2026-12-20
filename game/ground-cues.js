@@ -70,6 +70,7 @@ function chevron() {
 // Paint a fixed approach mark for each section. The mark points at the
 // display even if the player turns around. Never reveal a hidden variant.
 export function floorMark(route) {
+  if (route.sideMark) return route.sideMark;
   const item = route.item;
   if (!item) return { point: route.path.at(-1), angle: Math.PI };
   const station = counters[item.station];
@@ -82,7 +83,7 @@ export function floorMark(route) {
   return { point: station.at(u, d), angle: station.angle };
 }
 
-export const cueRange = 7;
+export const cueRange = 10;
 export function makeGroundCues(world) {
   const group = new T.Group();
   group.name = "Floor directions";
@@ -109,7 +110,7 @@ export function makeGroundCues(world) {
         toneMapped: false,
       }),
     );
-    badge.scale.setScalar(0.218);
+    badge.scale.setScalar(0.28);
     badge.position.y = 0.274;
     marker.add(badge);
     marker.visible = false;
@@ -131,7 +132,7 @@ export function makeGroundCues(world) {
       // Routes refresh less often than animation frames. Use the live distance
       // to the mark itself so even a sprint produces a continuous fade.
       const distance = Math.hypot(pos.x - point[0], pos.z - point[1]);
-      let fade = 1 - T.MathUtils.smoothstep(distance, 2.85, cueRange);
+      let fade = Math.sqrt(1 - T.MathUtils.smoothstep(distance, 1.8, cueRange));
       if (camera) {
         // Fade at the viewport edge without sliding marks back into view.
         screen.copy(marker.position).applyMatrix4(camera.matrixWorldInverse);
@@ -142,7 +143,7 @@ export function makeGroundCues(world) {
           Math.abs(screen.x) + radius / camera.aspect,
           Math.abs(screen.y) + radius,
         );
-        fade *= 1 - T.MathUtils.smoothstep(edge, 0.83, 1);
+        fade *= 1 - T.MathUtils.smoothstep(edge, 0.94, 1.18);
       }
       if (fade < 0.012) return;
       marker.visible = true;

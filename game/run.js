@@ -98,6 +98,7 @@ async function run() {
     right = new T.Vector3();
   const market = __MARKET__
     ? errand({
+        renderer,
         ui,
         world,
         camera,
@@ -370,7 +371,7 @@ async function run() {
         "Controls",
         "Take a breath",
         market
-          ? "The clock keeps running. Aim and press E to take an item. Look down and press E to pack it. Point at an item in the basket to take it back. R opens and closes the freezer. F asks for clues. M mutes audio."
+          ? "The clock keeps running. Aim and press E to take an item. Look down and press E to pack it. Point at an item in the basket to take it back. R opens and closes the freezer. F texts your wife. T asks the clerk for one location (25 pts). M mutes audio."
           : "The clock keeps running. Move with WASD and aim with the mouse or arrow keys. Press E at the shelf or look down and press E at the basket. Pay at lane 3 on your right. Press M to toggle sound.",
         "Resume",
         "Restart run",
@@ -379,6 +380,7 @@ async function run() {
     if (mode === "pause")
       dialogNo = () => {
         attempt--;
+        fx?.inside(false);
         mode = "retry";
         play();
       };
@@ -759,7 +761,7 @@ async function run() {
       } else if (
         e.code === "Enter" ||
         e.code === "KeyE" ||
-        (mode === "phone" && e.code === "KeyF")
+        (mode === "phone" && e.code === (ui.dialog.dataset.contact === "clerk" ? "KeyT" : "KeyF"))
       )
         { e.preventDefault(); dialogYes(); }
       return;
@@ -769,6 +771,10 @@ async function run() {
     if (e.code === "KeyE") action();
     if (e.code === "KeyR") market?.freezer();
 
+    if (market && e.code === "KeyT") {
+      fx?.tone(444, 636);
+      market.tips();
+    }
     if (e.code === "KeyF") {
       fx?.tone(444, 636);
       phone();

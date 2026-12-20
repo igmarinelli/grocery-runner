@@ -1,3 +1,4 @@
+import { directionsFor } from "./tips.js";
 import {results} from "./results.js";
 import { remainingSeconds } from "./clock.js";
 import { approachLane } from "./checkout.js";
@@ -16,7 +17,7 @@ import {
   entry,
   makeList,
   review,
-  money, textCost,
+  money, textCost, tipCost,
   label,
   free,
 } from "./market-data.js";
@@ -64,6 +65,7 @@ export function makeRunPrompts(random = Math.random) {
 }
 
 export function errand({
+  renderer,
   ui,
   world,
   camera,
@@ -87,6 +89,9 @@ export function errand({
   const cues=makeGroundCues(world);
   cues.group.visible=false;
   let routes=[],pressure=makePressure();
+  ui.phoneTip.insertAdjacentHTML("beforeend", '<kbd>T</kbd><span>Tips</span>');
+  const tipKey = ui.phoneTip.lastElementChild;
+  let tip = null;
   let prompts=makeRunPrompts();
   let wetCrossings=0, extraMinutes=0, fastPick=false, elapsed=0;
   const timeLeft = seconds => remainingSeconds(seconds,extraMinutes);
@@ -196,7 +201,8 @@ export function errand({
           "</div>",
       )
       .join("");
-    const total = shoppingPoints(n, asked) - wetCrossings * 10;
+    tipKey.textContent = tip ? "Read tip" : "Tips";
+    const total = shoppingPoints(n, asked, tip) - wetCrossings * 10;
     earned.classList.toggle("negative", total < 0);
     earned.innerHTML =
       "<span>" + n + " in basket</span> <strong>" + signed(total) + " pts</strong>";
@@ -253,6 +259,7 @@ export function errand({
     slots.fill(null);
     hand = hover = focus = station = null;
     asked.clear();
+    tip = null;
     points.clear();
     down = open = beerOpen = beerTexted = false;
     pressure=makePressure();nextReminder=0;delete ui.clock.dataset.pace;
@@ -271,33 +278,86 @@ export function errand({
     list = makeList(history,Math.random,resultScreen.size);
     brief();
   }
-  function notify(text) {
+  function notify(text, clerkPhoto) {
+    ui.message.querySelector("small").textContent = clerkPhoto ? "Sunny · Holy Foods" : "Wife";
+    ui.message.querySelector(".clerkPhoto")?.remove();
+    ui.message.querySelector("i").hidden = !!clerkPhoto;
+    if (clerkPhoto) ui.message.prepend(clerkPhoto.cloneNode());
+
     ui.messageText.textContent = text;
     ui.message.hidden = false;
     ui.message.animate([{opacity:0,translate:"-50% -18px"},{opacity:1,translate:"-50% 0"}],{duration:225});
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => (ui.message.hidden = true), 3550);
+    noticeTimer = setTimeout(() => (ui.message.hidden = true), clerkPhoto ? 6800 : 3550);
     fx()?.ping();
   }
   const questions={
+    Cheese:"Which cheese did you want?",
     Apples:"Which apples? I forgot.",
     Steak:"Which meat again, babe?",
     Bread:"Which bread did you want?"
   };
   const reply=(p)=>p.name+"! "+p.hint;
-  function phone() {
-    dialog("phone", "00:00", "Wife", "", "Back to store  ·  F", "", play);
+  // Keep the two contacts separate. Reusing the loaded portrait also
+  // avoids a blank first frame when switching straight from a clerk tip.
+  const wifePhoto = ui.incoming.querySelector("i").cloneNode(true);
+  function openThread(name, photo, key) {
+    dialog("phone", "00:00", name, "", "Back to store  ·  " + key, "", play);
+    ui.dialog.dataset.contact = key === "T" ? "clerk" : "wife";
     ui.no.hidden = true;
+    ui.heading.prepend(photo);
     const thread = document.createElement("span");
-    thread.className="thread";
+    thread.className = "thread";
     ui.desc.append(thread);
-    ui.heading.prepend(ui.message.querySelector("i").cloneNode(true));
-    const bubble = (message, kind) => {
-      const row=document.createElement("span");
-      row.className=kind;
-      row.textContent=message;
+    const bubble = (message, kind = "received") => {
+      const row = document.createElement("span");
+      row.className = kind;
+      row.textContent = message;
       thread.append(row);
     };
+    return {thread, bubble};
+  }
+  function tips() {
+    const photo = document.createElement("img");
+    photo.className = "clerkPhoto";
+    photo.src = displays.shoppers.worker.contactPhoto(renderer);
+    photo.alt = "";
+    const {bubble} = openThread("Sunny · Holy Foods", photo, "T");
+    if (tip) {
+      bubble("Where can I find " + label(tip).toLowerCase() + "?", "sent");
+      bubble(directionsFor(tip));
+      return;
+    }
+    if (!remaining.length) {
+      bubble("You’ve got everything! Look for the green checkout light.");
+      return;
+    }
+    bubble("Need a hand? Pick one item and I’ll tell you where to look.");
+    const note = document.createElement("span");
+    note.className = "phoneNote";
+    note.textContent = "One tip per run  ·  −" + tipCost + " pts";
+    const choices = document.createElement("span");
+    choices.className = "tipChoices";
+    ui.desc.append(note, choices);
+    for (const item of remaining) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label(item);
+      button.onclick = () => {
+        if (tip || ui.dialog.hidden || !choices.isConnected) return;
+        tip = item;
+        choices.remove();
+        play();
+        goal();
+        clearTimeout(replyTimer);
+        notify(directionsFor(item), photo);
+        points.show("Clerk tip · " + label(item), -tipCost);
+      };
+      choices.append(button);
+    }
+  }
+  function phone() {
+    const {thread, bubble} = openThread("Wife", wifePhoto, "F");
     bubble(request.text,"received");
     bubble(list.map(label).join(" · "),"received");
     for (const p of asked) {
@@ -334,7 +394,7 @@ export function errand({
     displays.shoppers.captions.clear();
     const seconds = finishRun();
     if (!timeLeft(seconds)) return expire();
-    const penalties={asks:questionsSent,open,beerOpen,bag,wetCrossings,extraMinutes};
+    const penalties={asks:questionsSent,tip:tip?.family,open,beerOpen,bag,wetCrossings,extraMinutes};
     const r = review(list, contents(), seconds, penalties);
     const {paid, home} = settlement(r);
     points.stage(paid, 4);
@@ -782,6 +842,7 @@ export function errand({
     prepare,
     next,
     phone,
+    tips,
     control,
     freezer,
     aim,

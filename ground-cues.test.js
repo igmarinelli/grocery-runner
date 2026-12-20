@@ -73,7 +73,7 @@ test("nearby arrows stay fixed through a full turn, fade with distance and disap
   }
   cues.update(new T.Vector3(0, 1.6, 4), 0, hints([0, 4], [item]), 5300);
   assert.ok(cues.group.children.every((m) => !m.visible));
-  assert.ok(cueRange <= 7);
+  assert.ok(cueRange <= 10);
   for (const p of goods) {
     const [u, v] = floorMark({ item: p }).point;
     for (const dx of [-0.28, 0.28])
@@ -95,5 +95,32 @@ test("floor marks remain clear of shelves throughout the store", () => {
       cues.update(pos, (i * Math.PI) / 18, paths, (now += 16));
       verify(cues, here, paths);
     }
+  }
+});
+
+test("both sides of an aisle have fixed marks that brighten from ten metres away", () => {
+  const item = goods.find(p => p.name === "Cereal");
+  const station = counters[item.station];
+  const cues = makeGroundCues(new T.Scene());
+  for (const side of [-1, 1]) {
+    const x = station.x + side * 1.8;
+    const mark = floorMark(hints([x, 17], [item])[0]);
+    assert.equal(mark.angle, side * Math.PI / 2);
+    assert.equal(mark.point[1], station.z - 3.91 + side * 0.582);
+    let opacity = 0;
+    for (const step of [10.5, 9.1, 7, 5, 3, 1]) {
+      const z = mark.point[1] - step;
+      const paths = hints([x, z], [item]);
+      assert.deepEqual(floorMark(paths[0]), mark);
+      cues.update(new T.Vector3(x, 1.602, z), Math.PI, paths, 0);
+      const active = verify(cues, [x, z], paths);
+      if (step > cueRange) assert.equal(active.length, 0);
+      else {
+        assert.equal(active.length, 1);
+        assert.ok(active[0].material.opacity > opacity);
+        opacity = active[0].material.opacity;
+      }
+    }
+    assert.deepEqual(floorMark(hints([x, mark.point[1] + 1], [item])[0]), mark);
   }
 });

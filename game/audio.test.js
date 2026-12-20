@@ -132,7 +132,7 @@ test("store sounds require active play; dialogue ducks them and blur stops all s
   const fx = makeAudio(ctx);
   await fx.ping();
   assert.equal(sources.at(-1).buffer, sound);
-  assert.equal(buses.at(-1).value, 0.6);
+  assert.equal(buses.at(-1).value, 0.24);
   const beforePing = sources.length;
   const waiting = fx.ping();
   win.dispatchEvent(new Event("blur"));

@@ -1,3 +1,4 @@
+import { shelfTag, aisleNumber } from "./aisles.js";
 import {makeMinuteBonuses} from "./minute-bonuses.js";
 import {makeWetFloor} from "./wet-floor.js";
 import {makeCoolerDoor} from "./cooler-door.js";
@@ -169,12 +170,12 @@ export async function makeMarket({
           box(dir * (w * 0.5 - 0.014), 1.28, d, 0.081, 2.56, 0.087, wood, g);
         }
       stock.block.push(box(0, 1.135, -3.91, w - 0.46, 2.27, 7.08, green, g));
-      const aisleNumber=1+Math.round((x+13.6)/3.85);
+      const number=aisleNumber(x);
       for(const d of [0,-7.54]){
         const face=group(0,0,d,g);
         if(d<0)face.rotation.y=Math.PI;
         box(0,3.43,0,.64,.65,.061,lumber[4],face);
-        panel(0,3.43,.04,.57,.57,"#164331",[["AISLE",.174,.122],["0"+aisleNumber,.604,.641,"italic 800"]],face);
+        panel(0,3.43,.04,.57,.57,"#164331",[["AISLE",.174,.122],["0"+number,.604,.641,"italic 800"]],face);
         for(const i of [-1,1])cyl(i*.25,4.102,0,.009,.74,steel,face);
       }
       // Oak boards cap the two shelf runs. Leave room for the suspended signs.
@@ -206,10 +207,7 @@ export async function makeMarket({
           }
         }
         for (const [i, p] of products.entries()) {
-          const a = Math.ceil((i * 36) / products.length),
-            b = Math.ceil(((i + 1) * 36) / products.length);
-          const u = ((a + b) / 2 - 18) * 0.194,
-            span = (b - a) * 0.194;
+          const {u, span} = shelfTag(i, products.length);
           stock.block.push(
             box(u, 1.046, 0.34, span - 0.018, 0.126, 0.024, steel, rack),
           );

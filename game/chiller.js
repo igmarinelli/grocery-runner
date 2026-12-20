@@ -14,13 +14,9 @@ export function chiller({
   oval,
   panel,
   paint,
-  metal,
-  brushed,
   stock,
   shade,
   rng,
-  lumber,
-  warm,
 }) {
   const w = s.width,
     bay = w / s.products.length;
@@ -39,7 +35,7 @@ export function chiller({
     depthWrite: false,
   });
   const trim = finish(0x243b3d, 0.43, { metalness: 0.38 });
-  const lamp = new T.MeshBasicMaterial({ color: 0xe9fbff });
+  const lamp = new T.MeshBasicMaterial({ color: 0xc8f3ff });
   const paper = finish(0xc3bb99, 0.88, {
     map: paint(128, 128, (c) => {
       c.fillStyle = "#f6f7ef";
@@ -345,38 +341,117 @@ export function chiller({
       parts.forEach((q) => q.dispose());
     }
   }
-  const grille = printed(
-    paint(1024, 512, (c, w, h) => {
-      c.fillStyle = "#475c5e";
-      c.fillRect(0, 0, w, h);
-      c.fillStyle = "#243437";
-      for (let i = 0; i < w; i += 8)
-        for (let j = 0; j < h; j += 7) c.fillRect(i, j, 4, 3);
+  // Four bays of punched sheet metal. Bake the cool falloff of the LEDs
+  // into the rear wall so we don't add real-time lights to every product.
+  const back = new T.MeshBasicMaterial({
+    map: paint(1024, 512, (c, width, height) => {
+      for (let row = 0; row < 4; row++) {
+        const y = row * 128;
+        const light = c.createLinearGradient(0, y, 0, y + 128);
+        light.addColorStop(0, "#e0f9ff");
+        light.addColorStop(0.23, "#badbe8");
+        light.addColorStop(1, "#668596");
+        c.fillStyle = light;
+        c.fillRect(0, y, width, height / 4);
+        for (let x = 0; x < width; x += 256) {
+          c.fillStyle = "#324e60";
+          c.fillRect(x, y, 4, 128);
+          for (let i = 12; i < 250; i += 9) {
+            for (let j = 5; j < 126; j += 8) {
+              c.fillStyle = "#ecffff90";
+              c.fillRect(x + i, y + j + 2, 4, 2);
+              c.fillStyle = "#253746b0";
+              c.fillRect(x + i, y + j, 4, 2);
+            }
+          }
+        }
+      }
     }),
-  );
-  // The old sides, canopy, back and kick plate shared the same outer
-  // face. Fit the side skins between the rails, with a recessed back.
-  const sideSkin = new T.MeshLambertMaterial({ map: brushed.map, color: 0xc4d2d1 });
+  });
+  const enamel = new T.MeshLambertMaterial({ color: 0xb7d2de });
+  const stainless = new T.MeshBasicMaterial({
+    map: paint(512, 128, (c, width, height) => {
+      const finish = c.createLinearGradient(0, 0, 0, height);
+      for (const [t, color] of [
+        [0, "#84979f"], [.13, "#e1eaec"], [.4, "#c8d6dd"],
+        [.85, "#91a3af"], [1, "#687e89"],
+      ]) finish.addColorStop(t, color);
+      c.fillStyle = finish;
+      c.fillRect(0, 0, width, height);
+      for (let y = 0; y < height; y++) {
+        c.fillStyle = y % 3 ? "#253f510c" : "#ffffff20";
+        c.fillRect(0, y, width, 1);
+      }
+    }),
+  });
+  const display = new T.MeshBasicMaterial({
+    map: paint(512, 136, (c, width, height) => {
+      c.fillStyle = "#0b1c28";
+      c.fillRect(0, 0, width, height);
+      c.lineWidth = 6;
+      c.strokeStyle = "#84efff";
+      c.save();
+      c.translate(74, 68);
+      for (let i = 0; i < 6; i++) {
+        c.rotate(Math.PI / 3);
+        c.beginPath();
+        c.moveTo(0, 0); c.lineTo(0, 47);
+        c.moveTo(-14, 37); c.lineTo(0, 24); c.lineTo(14, 37);
+        c.stroke();
+      }
+      c.restore();
+      c.fillStyle = "#a3f7ff";
+      c.font = "bold 112px monospace";
+      c.textBaseline = "middle";
+      c.fillText("37°F", 154, 76);
+      c.fillStyle = "#99fda6";
+      c.beginPath();
+      c.arc(468, 68, 9, 0, 2 * Math.PI);
+      c.fill();
+    }),
+  });
+
+  // Fit the insulated sides between the plinth and the air curtain.
   const innerWidth = w - 0.088;
   box(0, 1.145, -0.427, innerWidth, 1.708, 0.143, trim, g);
-  box(0, 1.145, -0.344, innerWidth, 1.7, 0.027, grille, g);
+  box(0, 1.15, -0.344, innerWidth, 1.68, 0.027, back, g);
   box(0, 0.147, 0.05, w, 0.295, 1.06, trim, g, 0.02);
-  box(0, 0.166, 0.585, w - 0.16, 0.139, 0.014, grille, g);
-  box(0, 2.048, 0.058, w, 0.104, 1.095, lumber[3], g, 0.011);
-  box(0, 1.985, 0.423, w - 0.09, 0.019, 0.106, lamp, g);
+  box(0, 0.16, 0.583, w - 0.08, 0.218, 0.034, enamel, g, 0.006);
+  for (let bayIndex = 0; bayIndex < 4; bayIndex++) {
+    const x = (bayIndex - 1.5) * w / 4;
+    box(x, .155, .603, w / 4 - .114, .144, .012, trim, g);
+    for (let i = -2; i <= 2; i++)
+      box(x, .155 + i * .026, .613, w / 4 - .12, .012, .018, stainless, g);
+  }
+  box(0, .275, .618, w - .036, .048, .058, trim, g, .012);
+  box(0, 2.105, 0.078, w, 0.222, 1.135, stainless, g, 0.014);
+  box(0, 2.022, .648, w - .018, .046, .022, trim, g);
+  box(0, 2.006, .662, w - .096, .014, .012, lamp, g);
+  box(0, 1.981, .48, innerWidth, .02, .24, trim, g);
+  box(0, 1.967, .525, w - .105, .014, .082, lamp, g);
+  box(0, 2.12, .661, .51, .157, .044, trim, g, .013);
+  mesh(new T.PlaneGeometry(.465,.124), display, 0, 2.12, .686, g);
   for (const sign of [-1, 1]) {
-    box(sign * (w / 2 - 0.022), 1.145, 0.039, 0.044, 1.716, 1.084, sideSkin, g, 0.004);
-    box(sign * (w / 2 - 0.024), 1.145, 0.590, 0.056, 1.716, 0.038, trim, g, 0.004);
-    box(sign * (w / 2 - 0.024), 1.145, 0.610, 0.01, 1.659, 0.004, warm, g);
+    const x = sign * (w / 2 - .022);
+    box(x, 1.145, .039, .044, 1.707, 1.084, enamel, g, .004);
+    box(x, 1.145, .602, .059, 1.7, .07, trim, g, .006);
+    box(x, 1.145, .64, .022, 1.658, .009, lamp, g);
+    // Inset side panels and rubber corner guards.
+    box(x + sign * .026, 1.15, .043, .014, 1.53, .9, trim, g, .006);
+    box(x + sign * .035, 1.15, .043, .012, 1.508, .88, enamel, g, .005);
+    for (let i = 0; i < 3; i++)
+      box(sign * (w / 4 + .135), 2.105 + i * .031, .649,
+        w / 2 - .43, .013, .013, trim, g, .004);
   }
   const levels = [0.356, 0.774, 1.192, 1.61];
   for (const y of levels) {
     stock.block.push(
-      box(0, y - 0.023, 0.095, w - 0.088, 0.046, 0.967, brushed, g),
+      box(0, y - .023, .095, innerWidth, .046, .967, enamel, g),
     );
-    box(0, y - 0.043, 0.592, w - 0.08, 0.086, 0.041, trim, g);
-    box(0, y - 0.089, 0.546, w - 0.11, 0.008, 0.072, lamp, g);
-    box(0, y - 0.006, 0.614, w - 0.09, 0.005, 0.005, metal, g);
+    box(0, y - .043, .592, w - .11, .086, .041, trim, g);
+    box(0, y - .088, .553, w - .13, .009, .083, lamp, g);
+    box(0, y - .006, .616, w - .13, .01, .012, stainless, g);
+    box(0, y - .081, .616, w - .13, .011, .011, lamp, g);
   }
   const makers = {
     Eggs: carton,
@@ -404,7 +479,7 @@ export function chiller({
         0.614,
         bay * 0.65,
         0.064,
-        "#fdf8e8",
+        "#f6fcff",
         [[p.name + "    " + money(p.cents), 0.51, 0.64, "800", "#133d33"]],
         g,
       );

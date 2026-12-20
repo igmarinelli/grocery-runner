@@ -33,13 +33,14 @@ The game is a solo time trial. Players compete through saved scores. Keep the fo
 
 ## 3. What the player actually does
 
-Keep the deep green, warm off-white and DM Sans of [Aislewise](https://aislewise.igma.app/). Give the race its own slanted wordmark, lime accents and Barlow Condensed headings. Show the runner waiting with a basket. Play triggers a notification and his glance at the list. Start run begins the clock. Keep extra controls out of the opening hints. In the store, keep the center clear. Show elapsed time, count, a short list and a small lower-left rotating map centered on the runner. Limit it to the nearby aisles. Never show the entire route in play.
+Keep the deep green, warm off-white and DM Sans of [Aislewise](https://aislewise.igma.app/). Give the race its own slanted wordmark, lime accents and Barlow Condensed headings. Show the runner waiting with a basket. Play triggers a notification and his glance at the list. Start run begins the clock. Keep extra controls out of the opening hints. In the store, keep the center clear. Show a five-minute countdown, count, a short list and a small lower-left rotating map centered on the runner. Limit it to the nearby aisles. Never show the entire route in play.
 
 | Input | Result |
 |---|---|
 | WASD, mouse, Shift | Move, aim and sprint. Use pointer lock after Start. Escape releases it. Ranked time continues. |
 | E | Aim at one individual 3D item. Pick it up, look down and stow it. Retrieve any basket item, return it to its shelf or recover a spill. Show the current verb before pressing. |
-| F | Open phone and review the list for free. Sending a new question costs 5 points for apples or 10 otherwise. Reading an answer again and incoming calls are free. |
+| F | Open phone and review the list for free. Sending a new question costs 5 points for apples or cheese and 10 for steak or bread. Reading an answer again and incoming calls are free. |
+| T | Ask Sunny where to find one outstanding item per run for 25 points. Reread the directions for free. |
 | R | Toggle the targeted freezer door. Show a small cold-air cue until closed. |
 | C or Left Ctrl, Space | Hold C or Ctrl where supported. Avoid Command and browser shortcuts. A small jump jostles groceries with a soft clink. Remap inputs and offer reduced motion. |
 
@@ -47,7 +48,7 @@ Keep the deep green, warm off-white and DM Sans of [Aislewise](https://aislewise
 
 **Visual review.** Reopen the saved Blender file and inspect the color view and both phone poses. Check the in-game screen at desktop and narrow widths, then review the item in hand, basket and both verdicts after animations settle.
 
-**Guidance.** Find the nearest three unresolved requests by walking distance. Project one dim chevron for each toward the first reachable turn, strongest for the closest. Spread coincident directions slightly. Recompute at junctions, fade near the department, never reveal the exact shelf. Reduce to two, one and zero as items enter the basket. Use category matches so arrows cannot spoil a hidden variety. Removing an item restores its cue.
+**Guidance.** Find the nearest three unresolved requests by walking distance. Place fixed chevrons by each section, including the stock on both sides of long racks. Use the same positions as the shelf tags. Brighten on approach and fade out beyond ten metres. Reduce to two, one and zero as items enter the basket. Use category matches so arrows cannot spoil a hidden variety. Removing an item restores its cue.
 
 **Lists.** Generate 8–12 distinct families. Include bread and steak every time, plus produce, dairy, frozen, canned goods and pantry items. Rotate milk percentages, staples and varieties. Generate one hidden specification per request at start. Any qualifying corn works. Apples can be Fuji, Golden Delicious or Granny Smith. For bread and meat, change the answer and supply a clue such as “tangy toast” or “the marbled one.” The phone always resolves uncertainty. Hide the verdict until home. In ranked mode no blind coin flips. A deliberately clue-free “only she knows” version belongs in casual play.
 
@@ -67,11 +68,11 @@ Between successive personal runs allow at most floor(0.7 × list size) shared fa
 
 ## 4. A receipt people can understand
 
-The market prototype gives 25 points per stowed item and up to 1,150 total on a clean run with a provisional time bonus. At home, missing items and wrong variants cost 125 each. Extras cost 65 each and three fail the run. Texts, the freezer and bags follow the rules below. The full-store scoring and rare events below are design targets.
+The market prototype gives 25 points per stowed item and up to 1,150 total on a clean run with a provisional time bonus. At home, missing items and wrong variants cost 125 each. Each ordinary extra costs 65 points against its provisional 25. Extra purchases alone never fail a paid run. Texts, the freezer and bags follow the rules below. The full-store scoring and rare events below are design targets.
 
 - Any missing item or wrong required variant means game over. Show the actual item beside the request and a retry. Rank valid runs by points, breaking ties by time. Keep a separate fastest valid time board.
-- One alcoholic purchase plus up to one junk item can pass. Each costs 40 points. Allow one other ordinary impulse purchase at the same cost. Fail a second alcohol item, a second junk item, or more than two penalized extras total. Flowers and candles earn a line and zero points.
-- Charge 10 per confirmed question, 15 per owned freezer door open at checkout and 1 for needing a bag. Returning products removes their purchase penalties. A rare aisle token gives 5 points, capped at two. Put these in casual mode or make them individually collectible at identical locations.
+- Each drink or other impulse buy costs 40 points net. Even a score of zero passes if every requested item is correct and payment happens before time runs out. Flowers and candles earn a line and zero points.
+- Charge 5 for an apple or cheese question, 10 for steak or bread, 25 for one clerk tip, 15 per open cold case, 10 for a wet-floor slip and 1 for a paper bag. Returning products removes their purchase penalties. A rare aisle token gives 5 points, capped at two. Put these in casual mode or make them individually collectible at identical locations.
 - Reserve “Fast runner” for a fast clean finish and “Right choice” for a correct unassisted tricky pick at home. No mid-run spoilers. End with a small dismissible link after Retry, “Tired of grocery running? Try [Aislewise](https://aislewise.igma.app/) for free.”
 
 Use **round(1150 ÷ max(1, elapsed / reference)^1.25)** before the adjustments. Clamp at zero. Reference is the fastest modeled clean time for that seed and layout. A clean run within about 12% of reference clears 1,000. Server time begins at the shared start signal and stops at payment. Kitchen dialogue and loading do not count.

@@ -1,10 +1,10 @@
-import { textCost } from "./market-data.js";
+import { textCost, tipCost } from "./market-data.js";
 
 // This is the provisional total the player can know while shopping.
 // The paid receipt remains authoritative for all end-of-run changes.
 export const packedValue = 25;
-export function shoppingPoints(count, asked) {
-  let total = packedValue * count;
+export function shoppingPoints(count, asked, tip = null) {
+  let total = packedValue * count - (tip ? tipCost : 0);
   for (const p of asked) total -= textCost(p.family);
   return total;
 }
@@ -18,7 +18,7 @@ export function settlement({ deductions, bonus }) {
     home = [];
   if (bonus) paid.push(["Time bonus", bonus]);
   for (const [cause, cost] of deductions) {
-    if (cause === "Texts" || cause === "Wet floor") continue;
+    if (cause === "Clerk tip" || cause === "Texts" || cause === "Wet floor") continue;
     const atTill = [
       "Freezer left open",
       "Cooler left open",

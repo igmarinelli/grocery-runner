@@ -1,5 +1,4 @@
-// Challenge data comes from the successful attempt in D1. A local win may
-// still be shared as plain text, but cannot create a public challenge.
+// Only a server-saved win has a public challenge URL.
 export function results(ui, board) {
   let target = ui.challenge.hidden
     ? null
@@ -16,6 +15,8 @@ export function results(ui, board) {
     generation++;
     clearTimeout(resetLabel);
     ui.winPanel.hidden = ui.aislewise.hidden = ui.manualShare.hidden = true;
+    ui.shareScore.classList.remove("copied");
+    ui.shareScore.hidden = false;
     ui.shareScore.onclick = null;
     ui.shareScore.disabled = true;
     ui.again.textContent = "New run   →";
@@ -71,41 +72,31 @@ export function results(ui, board) {
       const url = data?.challenge
         ? new URL(data.challenge, location.origin).href
         : null;
-      const normal = url ? "Share your score" : "Share score as text";
-      const text =
-        board.nickname +
-        " scored " +
-        score +
-        " points with " +
-        size +
-        " items. Beat me at Grocery Runner!";
+      ui.shareScore.hidden = !url;
+      if (!url) return;
+      const normal = "Share score";
       label.textContent = normal;
       ui.shareScore.disabled = false;
       ui.shareScore.onclick = async () => {
-        if (navigator.share) {
-          try {
-            await navigator.share({
-              title: "Beat me at Grocery Runner!",
-              text,
-              ...(url ? { url } : {}),
-            });
-            return;
-          } catch (error) {
-            if (error.name === "AbortError") return;
-          }
-        }
         try {
-          await navigator.clipboard.writeText(url || text);
+          await navigator.clipboard.writeText(url);
           if (stamp !== generation) return;
-          label.textContent = url ? "Challenge link copied!" : "Score copied!";
+          ui.manualShare.hidden = true;
+          label.textContent = "Copied to clipboard";
+          ui.shareScore.classList.add("copied");
           clearTimeout(resetLabel);
-          resetLabel = setTimeout(() => (label.textContent = normal), 2400);
+          resetLabel = setTimeout(() => {
+            label.textContent = normal;
+            ui.shareScore.classList.remove("copied");
+          }, 2200);
         } catch {
           if (stamp !== generation) return;
+          clearTimeout(resetLabel);
+          ui.shareScore.classList.remove("copied");
           ui.manualShare.hidden = false;
-          ui.manualShare.value = url || text;
+          ui.manualShare.value = url;
           ui.manualShare.select();
-          label.textContent = "Copy below";
+          label.textContent = "Copy link below";
         }
       };
     });

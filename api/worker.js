@@ -187,7 +187,7 @@ export default {
     if (!attempt) return bad();
     const ms = now - attempt.started;
     const minutes = b.extraMinutes ?? 0;
-    const find = (name) => goods.find((p) => p.name === name);
+    const find = (name) => goods.find((p) => p.name === (name === "Cheese" ? "Cheddar" : name));
     if (
       !Array.isArray(b.items) ||
       b.items.length > 16 ||
@@ -199,7 +199,7 @@ export default {
       (b.wetCrossings ?? 0) < 0 ||
       (b.wetCrossings ?? 0) > 3600 ||
       !Array.isArray(b.asks) ||
-      b.asks.length > 3 ||
+      b.asks.length > 4 ||
       new Set(b.asks).size !== b.asks.length ||
       ms < 8000 ||
       !Number.isInteger(minutes) ||
@@ -210,6 +210,7 @@ export default {
       return bad();
     const wanted = JSON.parse(attempt.wanted).map(find);
     if (
+      (b.tip != null && !wanted.some((p) => p.family === b.tip)) ||
       !b.asks.every((family) =>
         wanted.some((p) => p.hint && p.family === family),
       )

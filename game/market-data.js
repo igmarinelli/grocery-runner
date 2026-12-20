@@ -76,7 +76,7 @@ export const counters = [
       ["Milk", "Whole milk", 479, "ba4137"],
       ["Milk", "Oat milk", 539, "b98240"],
       ["Milk", "2% milk", 449, "4484ab"],
-      ["Cheese", "Cheese", 379, "e29c2a"],
+      ["Cheese","Cheddar", 379, "e29c2a","The orange block in dairy."],
       ["Yogurt", "Yogurt", 199, "346985"],
       ["Butter", "Butter", 399, "bd8829"],
     ],
@@ -139,10 +139,10 @@ export const counters = [
     ["Candles","Vanilla candle",799,"a57142"],["Candles","Cedar candle",899,"33504c"],["Candles","Rose candle",899,"973e54"]]],
   ["Seafood",-17.44,12,-Math.PI/2,2.4,"fish",[
     ["Salmon","Salmon",1099,"f18d54"],["Cod","Cod",949,"eedac1"],["Trout","Trout",799,"839698"]]],
-  ["Eggs & yogurt",21.64,21.5,-Math.PI/2,4.8,"chiller",[
+  ["Eggs, yogurt & berries",21.64,21.5,-Math.PI/2,4.8,"chiller",[
     ["Eggs","Eggs",449,"f3bb75"],["Greek yogurt","Greek yogurt",329,"547aad"],["Strawberries","Strawberries",549,"b0362a"],["Orange juice","Orange juice",629,"cb8131"]]],
   ["Deli",12.3,0,0,5.2,"deli",[
-    ["Turkey","Turkey",899,"b86142"],["Ham","Ham",899,"c35452"],["Salami","Salami",799,"ad4839"],["Swiss cheese","Swiss cheese",549,"d5a540"]]],
+    ["Turkey","Turkey",899,"b86142"],["Ham","Ham",899,"c35452"],["Salami","Salami",799,"ad4839"],["Cheese","Swiss cheese",549,"d5a540","The slices with holes at the deli."]]],
   ["Prepared foods",-18.6,0,0,5.2,"prepared",[
     ["Salad","Salad",749,"409151"],["Sandwich","Sandwich",849,"bc7938"],["Sushi","Sushi",1199,"241a1e"],["Hummus","Hummus",449,"dc9e53"]]],
   ["Pastry",-12.6,0,0,5.2,"pastry",[
@@ -153,7 +153,7 @@ export const counters = [
   ["Orchard fruit",15.75,6.55,0,3.8,"fruit",[
     ["Plum","Plum",109,"89345f"],["Peach","Peach",149,"e79056"],["Grapefruit","Grapefruit",159,"eca549"]]],
   ["Specialty cheese",-21.64,5.60,Math.PI/2,5,"cheesecase",[
-    ["Brie","Brie",799,"e1ba76"],["Gouda","Gouda",849,"d08330"],["Manchego","Manchego",949,"efcb83"],["Parmesan","Parmesan",1099,"dcc584"]]],
+    ["Cheese","Brie",799,"e1ba76","The soft wheel at specialty cheese."],["Cheese","Gouda",849,"d08330","Look for the wax rind at specialty cheese."],["Cheese","Manchego",949,"efcb83","The Spanish wedge at specialty cheese."],["Cheese","Parmesan",1099,"dcc584","The hard wedge for grating at specialty cheese."]]],
   ["Wine",-21.64,24.2,Math.PI/2,3.56,"wine",[
     ["Wine","Pinot noir",1499,"923647"],["Wine","Merlot",1199,"71263c"],["Wine","Chardonnay",1299,"e8b845"]]],
   ...[
@@ -310,10 +310,13 @@ export function makeList(history = [], rand = Math.random, targetSize) {
     if (next) selected.add(next.f);
   }
   for (const i of [5,6,rand()<.65?4:12,7])
-    take((f) => counters[i].products.some((p) => p.family === f));
+    take((f) => f !== "Cheese" && counters[i].products.some((p) => p.family === f));
   take((f) =>
     counters.filter(s=>s.kind==="fruit").some((s) => s.products.some((p) => p.family === f)),
   );
+  // Cheese spans dairy, deli and specialty. Give it a separate slot so
+  // a deli pick never displaces the guaranteed dairy or chiller visit.
+  if (!repeats("Cheese") && rand() < .32) selected.add("Cheese");
   while (selected.size < count) {
     const shared = [...selected].filter(repeats).length;
     take((f) => shared < Math.floor(0.7 * count) || !repeats(f));
@@ -334,12 +337,13 @@ export function makeList(history = [], rand = Math.random, targetSize) {
     })
     .sort((a, b) => a.station - b.station);
 }
-export const textCost=(family)=>family==="Apples"?5:10;
+export const tipCost = 25;
+export const textCost=(family)=>["Apples","Cheese"].includes(family)?5:10;
 export function review(
   list,
   basket,
   seconds,
-  { asks = 0, open = false, beerOpen=false, wetCrossings=0, bag = true } = {},
+  { asks = 0, tip = null, open = false, beerOpen=false, wetCrossings=0, bag = true } = {},
 ) {
   const missed = [],
     wrong = [],
@@ -365,9 +369,9 @@ export function review(
   for (const p of missed) deduct("Missing " + label(p), 125);
   const gifts=extra.filter(p=>p.kind==="flowers"||p.kind==="candle");
   const impulse=extra.filter(p=>!gifts.includes(p));
-  const beers=impulse.filter(p=>["beer","wine"].includes(p.kind)).length;
   for (const p of impulse) deduct("Extra " + p.name, 65);
   deduct("Gifts · no points",25*gifts.length);
+  deduct("Clerk tip", tip ? tipCost : 0);
   deduct("Texts", Array.isArray(asks) ? asks.reduce((total,f)=>total+textCost(f),0) : asks * 10);
   deduct("Freezer left open", open ? 15 : 0);
   deduct("Cooler left open",beerOpen?15:0);
@@ -386,7 +390,7 @@ export function review(
     items + bonus - deductions.reduce((sum, [, n]) => sum + n, 0),
   );
   return {
-    win: !missed.length && !wrong.length && impulse.length < 3 && beers<=1,
+    win: missed.length === 0 && wrong.length === 0,
     gifts, impulse,
     items,
     bonus,

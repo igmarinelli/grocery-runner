@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { directionsFor } from "./game/tips.js";
+import { goods, review } from "./game/market-data.js";
+import { shoppingPoints, settlement } from "./game/point-feed.js";
+
+test("the clerk can locate every list item without disclosing a hidden preference", () => {
+  const hints = new Map();
+  for (const p of goods) {
+    if (["flowers", "candle", "beer", "wine"].includes(p.kind)) continue;
+    const message = directionsFor(p);
+    assert.doesNotMatch(message, /undefined|^Look for the /);
+    if (!p.hint) continue;
+    if (hints.has(p.family)) assert.equal(message, hints.get(p.family));
+    hints.set(p.family, message);
+    assert.ok(!message.includes(p.name));
+  }
+  const clue = name => directionsFor(goods.find(p => p.name === name));
+  assert.match(clue("Strawberries"), /Greek yogurt.*orange juice/);
+  assert.match(clue("Frozen berries"), /glass doors/i);
+  assert.match(clue("Cereal"), /Aisle 03.*Pantry/);
+  assert.match(clue("Grapefruit water"), /Aisle 07.*Sparkling water/);
+});
+
+test("a single tip stacks with texts and is deducted once before the till", () => {
+  const cheese = goods.find(p => p.name === "Swiss cheese");
+  const order = [cheese];
+  const tip = cheese.family;
+  assert.equal(shoppingPoints(0, [], tip), -25);
+  assert.equal(shoppingPoints(1, order, tip), -5);
+  const r = review(order,order,50,{asks:["Cheese"],tip});
+  assert.equal(r.win,true);
+  assert.equal(r.score,review(order,order,50).score-30);
+  assert.deepEqual(r.deductions,[["Clerk tip",25],["Texts",5]]);
+  assert.deepEqual(settlement(r), {paid:[["Time bonus",r.bonus]], home:[]});
+});

@@ -87,5 +87,51 @@ test("gifts and beer never appear on lists and gifts are neutral",()=>{
   const run=(...items)=>review(l,[...l,...items],36);
   assert.equal(run().score,run(g,c).score);
   assert.ok(run(g,c,b).win);
-  assert.equal(run(b,b).win,false);
+  assert.equal(run(b,b).win,true);
+});
+
+test("any cheese ticks the list but only the requested variety passes at home", () => {
+  const cheese = goods.filter(p => p.family === "Cheese");
+  assert.equal(cheese.length, 6);
+  assert(cheese.some(p => p.name === "Swiss cheese"));
+  const bread = goods.find(p=>p.family==="Bread");
+  for (const want of cheese) {
+    assert.equal(label(want), "Cheese");
+    assert.ok(want.hint);
+    const list=[want,bread];
+    const exact=review(list,list,53);
+    assert(!review(list,[bread],53).win);
+    for(const choice of cheese) {
+      const result = review(list,[choice,bread],53,{asks:["Cheese"]});
+      assert.equal(result.win, want === choice);
+      assert.equal(result.missed.length,0);
+      assert.equal(exact.score-result.score,5+(want===choice?0:125));
+      assert(!review(list,[choice],53).win);
+    }
+  }
+});
+
+test("only missing or incorrect requests fail checkout, even at zero points", () => {
+  const product = name => goods.find(p => p.name === name);
+  const list = ["Rye bread","Top sirloin","Fuji","Swiss cheese","2% milk","Cereal","Strawberries","Frozen peas"].map(product);
+  const extra = ["Lager","Pilsner","Trash bags","Gouda","Sourdough","Ribeye","Pale ale","Oat milk"].map(product);
+  const charges = {
+    open:true, beerOpen:true, bag:false, wetCrossings:1,
+    asks:["Bread","Steak","Cheese","Apples"], tip:"Strawberries",
+  };
+  const full = review(list,[...extra,...list],298,charges);
+  assert.equal(full.win,true);
+  assert.equal(full.score,0);
+  assert.equal(full.extra.length,extra.length);
+  for (const p of list) {
+    const rest = list.filter(q => q !== p);
+    const missing = review(list,rest,43);
+    assert.deepEqual(missing.missed,[p]);
+    assert.equal(missing.win,false);
+    for(const other of goods.filter(q=>q.family===p.family && q!==p)) {
+      const wrong = review(list,[...rest,other],43);
+      assert.equal(wrong.win,false);
+      assert.deepEqual(wrong.wrong,[[other,p]]);
+    }
+  }
 });

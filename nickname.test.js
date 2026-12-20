@@ -124,7 +124,7 @@ test("players can rename without losing records or claiming another player's nam
     Date.now() - 310000,
     attempt.id,
   );
-  const finish = (extraMinutes) =>
+  const finish = (extraMinutes, tip) =>
     worker.fetch(
       new Request(origin + "/api/finish", {
         method: "POST",
@@ -136,16 +136,20 @@ test("players can rename without losing records or claiming another player's nam
           beerOpen: false,
           bag: true,
           extraMinutes,
+          tip,
         }),
       }),
       { DB },
     );
   for (const minutes of [0, -1, 0.5, 3])
     assert.equal((await finish(minutes)).status, 400);
-  const result = await finish(1);
+  for (const invalid of ["Not on the list", ["Steak","Bread"], 25, true])
+    assert.equal((await finish(1, invalid)).status, 400);
+  const result = await finish(1, "Bread");
   assert.equal(result.status, 200);
   const win = await result.json();
   assert.ok(win.ms >= 310000);
+  assert.equal(win.points, attempt.items.length * 25 + win.bonus - 25);
   assert.equal(win.global.place, 1);
   assert.equal(win.challenge, "/challenge/" + attempt.id);
   const env = {

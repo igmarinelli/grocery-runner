@@ -1,3 +1,4 @@
+import { shelfTag } from "./aisles.js";
 import {
   walls,
   counters,
@@ -94,7 +95,23 @@ export function hints(here, remaining, openLane) {
     ? remaining.map((p) => counters[p.station].approach)
     : (openLane ? [openLane] : lanes).map((l) => [l.x, l.z - 1.6]);
   return stops
-    .map((stop, i) => ({ ...route(stop), item: remaining[i] }))
+    .map((stop, i) => {
+      const item = remaining[i];
+      if (item?.kind === "box" || item?.kind === "can") {
+        const s = counters[item.station];
+        const side = here[0] > s.x ? 1 : -1;
+        const { u } = shelfTag(item.i, s.products.length);
+        const point = [s.x + side * (s.width / 2 + 0.68), s.z - 3.91 - side * u];
+        // Down the aisle the stock is repeated on both long faces. Keep
+        // the endcap for shoppers approaching across the front walkway.
+        const inAisle = Math.abs(here[0] - s.x) > s.width / 2 + 0.25;
+        if (clear(here, point) && (inAisle || here[1] < s.z || !clear(here, stop))) {
+          return { item, distance: dist(here, point), path: [point],
+            sideMark: { point, angle: side * Math.PI / 2 } };
+        }
+      }
+      return { ...route(stop), item };
+    })
     .sort((a, b) => a.distance - b.distance)
     .slice(0, remaining.length ? 3 : 1);
 }

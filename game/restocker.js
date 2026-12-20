@@ -773,7 +773,61 @@ export function restocker({
     arms[1].palm.rotation.z = -1.24;
   }
   reset();
+  // Render the actual clerk once for the phone, without changing her route,
+  // expressions or the player's camera. Reuse the game's WebGL context.
+  let photo;
+  function contactPhoto(renderer) {
+    if (photo) return photo;
+    const set = new T.Scene();
+    set.background = new T.Color(0x9bd3b2);
+    const key = new T.DirectionalLight(0xfff0df, 2.2);
+    key.position.set(1, 2, 3);
+    set.add(new T.HemisphereLight(0xfff8ea, 0xffe2cb, 1.65), key);
+    const camera = new T.OrthographicCamera(-.24, .24, .24, -.24, .02, 2);
+    camera.position.set(0, 1.54, 1);
+    const target = new T.WebGLRenderTarget(160,160,{colorSpace:T.SRGBColorSpace});
+    const previous = renderer.getRenderTarget();
+    const angles = upper.rotation.clone(), look = gaze.rotation.clone();
+    const size = gum.scale.clone(), location = gum.position.clone(), visible = gum.visible;
+    try {
+      set.add(upper);
+      upper.rotation.set(0,-.17,0);
+      gaze.rotation.set(-.04,.32,0);
+      gum.visible = true;
+      gum.scale.setScalar(.05);
+      gum.position.set(.004,.017,.19);
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(set,camera);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = target.width;
+      const ctx = canvas.getContext("2d");
+      const pixels = ctx.createImageData(canvas.width,canvas.height);
+      renderer.readRenderTargetPixels(target,0,0,canvas.width,canvas.height,
+        new Uint8Array(pixels.data.buffer));
+      ctx.putImageData(pixels,0,0);
+      // WebGL reads the bottom row first.
+      const upright = canvas.cloneNode();
+      const draw = upright.getContext("2d");
+      draw.translate(0,canvas.height);
+      draw.scale(1,-1);
+      draw.drawImage(canvas,0,0);
+      photo = upright.toDataURL();
+      return photo;
+    } finally {
+      renderer.setRenderTarget(previous);
+      target.dispose();
+      torso.add(upper);
+      upper.rotation.copy(angles);
+      gaze.rotation.copy(look);
+      gum.visible = visible;
+      gum.scale.copy(size);
+      gum.position.copy(location);
+      upper.updateWorldMatrix(true,true);
+    }
+  }
   return {
+    contactPhoto,
     person,
     update,
     reset,

@@ -29,3 +29,12 @@ export const restockSpot = {
   z: snacks[2] - 0.89,
   product: snacks[4][0],
 };
+
+// Share the shelf tag's exact position with wayfinding on both rack faces.
+export function shelfTag(index, count) {
+  const start = Math.ceil(index * 36 / count);
+  const end = Math.ceil((index + 1) * 36 / count);
+  return { u: ((start + end) / 2 - 18) * 0.194, span: (end - start) * 0.194 };
+}
+
+export const aisleNumber = x => 1 + Math.round((x + 13.6) / 3.85);

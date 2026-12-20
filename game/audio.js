@@ -298,7 +298,7 @@ export function makeAudio(ctx) {
     if (notification) {
       const sound = await notification;
       if (!audible()) return;
-      if (sound) return oneShot(sound, .6);
+      if (sound) return oneShot(sound, .24);
     }
     for (const [hz, offset, level, len] of [
       [830.61, 0, 0.101, 0.48],
@@ -310,7 +310,7 @@ export function makeAudio(ctx) {
         osc = ctx.createOscillator();
       osc.frequency.setValueAtTime(hz * 0.979, start);
       osc.frequency.exponentialRampToValueAtTime(hz, start + 0.027);
-      play(osc, start, level, 0.007, len);
+      play(osc, start, level * .4, 0.007, len);
     }
   }
   let beds, room, track, offset = 0, urgent = false;

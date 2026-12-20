@@ -521,3 +521,63 @@ body:has(#hud[hidden]):not(:has(#dialog.conversation:not([hidden]))) #chatter {
 #playerReply strong { color: #d6ff4b; margin-right: .65em }
 body:has(#dialog.conversation:not([hidden])) #playerReply { left: 25% }
 .xLogo {display:inline-block;vertical-align:-.16em;height:1.04em;width:auto;margin-left:.06em}
+
+#phoneTip kbd + kbd { margin-left: 9px }
+.clerkPhoto { width: 52px; height: 52px; border-radius: 50%; flex: none }
+#dialog[data-contact="clerk"] .thread { max-height: 36vh }
+.tipChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 9px;
+  max-height: max(115px, calc(100dvh - 375px));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.market #dialog .tipChoices button {
+  background: #e2f1e8;
+  color: #0c5132;
+  min-height: 34px;
+  translate: none;
+  margin: 0;
+  padding: 6px;
+  border-radius: 14px;
+  font: 700 14px/1.2 DM;
+  text-transform: none;
+  clip-path: none;
+}
+.market #dialog .tipChoices button:is(:hover,:focus-visible) {
+  color: white;
+  background: #166644;
+}
+
+#shareScore.copied { background:#a1efc9; font-size:clamp(16px,1.9vw,20px) }
+#shareScore.copied svg { display:none }
+#shareScore.copied::before {
+  content:"";
+  width:16px;
+  height:9px;
+  border:solid currentColor;
+  border-width:0 0 3px 3px;
+  transform:translateY(-2px) rotate(-45deg);
+}
+@media (prefers-reduced-motion:no-preference) {
+  #shareScore.copied span { animation:copied-in .32s ease-out }
+  #shareScore.copied::before { animation:check-in .38s ease-out }
+}
+@keyframes copied-in {
+  from { opacity:0; transform:translateY(7px) }
+  to { opacity:1; transform:none }
+}
+@keyframes check-in {
+  0% { transform:rotate(-45deg) scale(0) }
+  65% { transform:translateY(-2px) rotate(-45deg) scale(1.3) }
+}
+
+@media (max-height:690px) {
+  .market #dialog[data-screen="phone"] { padding: 8px }
+  [data-screen="phone"] #desc { margin: 9px 0 }
+  [data-screen="phone"] .phoneNote { margin-top: 10px }
+  [data-screen="phone"] .thread { max-height: min(27vh, max(80px, 100dvh - 465px)) }
+  .market #dialog[data-screen="phone"] button.ask { padding-block: 9px }
+}

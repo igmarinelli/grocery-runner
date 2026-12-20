@@ -1,5 +1,43 @@
-import {isBasketOpen} from "./basket-look.js";
+import { isBasketOpen, openPitch, carryingPitch } from "./basket-look.js";
 import * as T from "three";
+
+// Move the hand closer than the raised rim while retaining the original
+// apparent size. Fit the actual mesh to the right of the basket, including
+// off-centre stems, handles and wrapping. This runs only on pickup.
+const gripDepth = 0.375;
+function fitProduct(m, spin, hands, slotScale) {
+  const halfY = Math.tan((hands.fov * Math.PI) / 360);
+  const halfX = halfY * hands.aspect;
+  const point = new T.Vector3(),
+    local = new T.Matrix4();
+  m.updateWorldMatrix(true, true);
+  const basis = new T.Matrix4()
+    .makeRotationY(slotScale ? 0 : 0.27)
+    .multiply(new T.Matrix4().makeRotationFromQuaternion(spin))
+    .multiply(m.matrixWorld.clone().invert());
+  let x = 0,
+    y = 0,
+    z = 0;
+  m.traverseVisible((part) => {
+    if (!part.isMesh) return;
+    const pos = part.geometry.attributes.position;
+    local.multiplyMatrices(basis, part.matrixWorld);
+    for (let i = 0; i < pos.count; i++) {
+      point.fromBufferAttribute(pos, i).applyMatrix4(local);
+      const depth = Math.abs(point.z);
+      x = Math.max(x, Math.abs(point.x) + (slotScale ? 0 : halfX * depth));
+      y = Math.max(y, Math.abs(point.y) + halfY * depth);
+      z = Math.max(z, depth);
+    }
+  });
+  if (slotScale) return Math.min(slotScale, 0.042 / x, 0.0295 / z);
+  return Math.min(
+    gripDepth / 0.554,
+    (0.24 * halfX * gripDepth) / x,
+    (0.5 * halfY * gripDepth) / y,
+    0.067 / z,
+  );
+}
 
 // The shop and the foreground basket use separate camera projections. Transform
 // the pose into the receiving camera so the loaf leaves the same spot onscreen.
@@ -22,7 +60,9 @@ export function makeMotion({
     stride = 0,
     step = 0,
     lean = 0;
-  let basketOpen=false, opening = 0;
+  let basketOpen = false,
+    opening = 0,
+    carry = 0;
   const from = new T.Vector3(),
     facing = new T.Quaternion(),
     temp = new T.Quaternion();
@@ -31,7 +71,8 @@ export function makeMotion({
 
   function reset(intro) {
     if (flight) land();
-    basketOpen=false;
+    basketOpen = false;
+    carry = 0;
     opening = intro && !reduced.matches ? 1 : 0;
     origin.copy(camera.position);
     rotation.copy(camera.quaternion);
@@ -59,7 +100,17 @@ export function makeMotion({
   }
   function transfer(m, parent, end, spin, kind, scale = 1, onLand) {
     if (flight) land();
+    if (compact && (parent === held || parent === basket))
+      scale = fitProduct(m, spin, hands, parent === basket ? scale : 0);
     positionIn(parent, m);
+    const acrossRim =
+      compact && (parent === basket || m.parent === basket)
+        ? {
+            source: m.parent,
+            point: m.position.clone(),
+            orientation: m.quaternion.clone(),
+          }
+        : null;
     parent.add(m);
     m.material?.emissive?.set(0);
     flight = {
@@ -70,6 +121,7 @@ export function makeMotion({
       scale,
       onLand,
       old: m.scale.x,
+      acrossRim,
       t: 0,
     };
     m.position.copy(from);
@@ -95,11 +147,27 @@ export function makeMotion({
       flight.t + dt / (kind === "drop" ? 0.24 : 0.21),
     ));
     const u = t * t * (3 - 2 * t);
+    if (flight.acrossRim) {
+      // Both frames move while the basket rises and recentres. Track the
+      // source socket, so the departing item never inherits the rim's drift.
+      const { source, point, orientation } = flight.acrossRim;
+      m.parent.worldToLocal(source.localToWorld(from.copy(point)));
+      source.getWorldQuaternion(facing).multiply(orientation);
+      facing.premultiply(m.parent.getWorldQuaternion(temp).invert());
+    }
     m.scale.setScalar(T.MathUtils.lerp(flight.old, flight.scale, u));
     m.position.lerpVectors(from, end, u);
     m.quaternion.slerpQuaternions(facing, spin, u);
     const arc = 4 * t * (1 - t);
-    if (kind === "drop") {
+    if (flight.acrossRim) {
+      // A raised basket's local +Y points nearly at the camera. Lift away
+      // from its side as the item crosses, settling vertically into its slot.
+      const timeToSlot = kind === "drop" ? 1 - t : t;
+      const rise =
+        0.072 * Math.sin(Math.PI * timeToSlot) ** 2 * (1 - timeToSlot) * 2;
+      if (kind === "drop") m.position.y += rise;
+      else m.position.z += rise;
+    } else if (kind === "drop") {
       m.position.y += arc * 0.101;
       m.position.z += arc * 0.046;
     } else if (kind === "pick") {
@@ -141,8 +209,14 @@ export function makeMotion({
       camera.quaternion.slerp(rotation, blend);
     }
     camera.updateMatrixWorld();
-    basketOpen=compact&&isBasketOpen(basketOpen,pitch);
-    const target = compact ? (basketOpen ? 1 : T.MathUtils.smoothstep(-pitch,.80,1.07)*.18) : T.MathUtils.smoothstep(-pitch,.47,.91);
+    const carrying = compact && held.children.length > 0;
+    basketOpen = compact && isBasketOpen(basketOpen, pitch, carrying);
+    const threshold = carrying ? carryingPitch : openPitch;
+    const target = compact
+      ? basketOpen
+        ? 1
+        : T.MathUtils.smoothstep(-pitch, 0.8, -threshold) * 0.18
+      : T.MathUtils.smoothstep(-pitch, 0.47, 0.91);
     lift = quiet ? target : T.MathUtils.damp(lift, target, 23, dt);
     bounce = T.MathUtils.damp(bounce, 0, 17, dt);
     const off = 1 - lift,
@@ -166,11 +240,28 @@ export function makeMotion({
       basket.position.y += lift * 0.074;
       basket.position.z -= lift * 0.117;
     }
-    held.position.set(
-      Math.min(0.27, 0.19 * hands.aspect) + 0.012 * sway,
-      -0.136 + 0.011 * bob + 0.044 * lift,
-      -0.554 - 0.013 * rush,
-    );
+    if (compact) {
+      const halfWidth = hands.aspect * Math.tan((hands.fov * Math.PI) / 360);
+      carry = quiet
+        ? Number(carrying)
+        : T.MathUtils.damp(carry, Number(carrying), 24, dt);
+      // Give a held item the right-hand side. Recenter after stowing so
+      // all sixteen pointer targets remain in their normal positions.
+      basket.position.x -= lift * carry * 0.092;
+      const framing = Math.max(0, 0.221 / (0.9 * halfWidth) - 0.405);
+      const aside = Math.max(0.06, 0.129 / (0.37 * halfWidth) - 0.405);
+      basket.position.z -= lift * T.MathUtils.lerp(framing, aside, carry);
+      held.position.set(
+        (0.674 + 0.014 * sway) * halfWidth * gripDepth,
+        -0.075 + 0.006 * bob + 0.052 * lift,
+        -gripDepth - 0.008 * rush,
+      );
+    } else
+      held.position.set(
+        Math.min(0.27, 0.19 * hands.aspect) + 0.012 * sway,
+        -0.136 + 0.011 * bob + 0.044 * lift,
+        -0.554 - 0.013 * rush,
+      );
     held.rotation.y = 0.27 + (quiet ? 0 : Math.sin(now * 0.0018) * 0.04);
     animateItem(dt);
     return { down: compact ? basketOpen : lift > 0.63 && pitch < -0.69, rush };

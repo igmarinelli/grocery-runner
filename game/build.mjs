@@ -5,7 +5,7 @@ import { build } from "esbuild";
 import { readFileSync as file, mkdirSync, writeFileSync } from "node:fs";
 const market = process.argv.includes("--market");
 const audit = process.argv.includes("--audit");
-const speech = Array.from({ length: 9 }, (_, i) => {
+const speech = Array.from({ length: 47 }, (_, i) => {
   const f = "game/voices/" + i + ".mp3";
   return market && existsSync(f)
     ? "data:audio/mpeg;base64," + file(f, "base64")

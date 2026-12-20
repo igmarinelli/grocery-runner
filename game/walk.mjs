@@ -1,6 +1,6 @@
 import {silentBrowser} from "./silent-browser.mjs";
 import { pathToFileURL } from "node:url";
-import { entry, lanes, goods, counters } from "./market-data.js";
+import { entry, goods, counters } from "./market-data.js";
 import { directions } from "./paths.js";
 import assert from "node:assert/strict";
 // The audit build exposes the camera pose for feedback. All movement and
@@ -145,7 +145,8 @@ try {
       freezer = false;
     }
   }
-  await walkTo([lanes[1].x, lanes[1].z-1.82]);
+  const lane = await page.evaluate(() => window.inspectMarket.openLane);
+  await walkTo([lane.x, lane.z - 1.82]);
   await look(Math.PI, -0.09);
   await see("Check out");
   await press("e");

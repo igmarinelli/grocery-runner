@@ -1,3 +1,7 @@
+import {makeMinuteBonuses} from "./minute-bonuses.js";
+import {makeWetFloor} from "./wet-floor.js";
+import {makeCoolerDoor} from "./cooler-door.js";
+import {makePackages} from "./packages.js";
 import {specialty} from "./specialty.js";
 import { checkout as checkoutLanes } from "./checkout.js";
 import { department } from "./departments.js";
@@ -94,81 +98,11 @@ export async function makeMarket({
     world,
     rng,
   });
-  function unit(p, parent, x, y, z) {
-    if(p.kind==="beer"||p.kind==="candle")return impulse.jar(p,parent,x,y,z);
-    const g = group(x, y, z, parent),
-      color = parseInt(p.color, 16);
-    if (p.family === "Milk") {
-      box(0, 0, 0, 0.131, 0.216, 0.122, color, g, 0.006);
-      mesh(new T.PlaneGeometry(0.126, 0.207), label(p), 0, 0, 0.062, g);
-      const roof = new T.CylinderGeometry(
-        0.01,
-        0.09,
-        0.066,
-        4,
-        1,
-        false,
-        Math.PI / 4,
-      );
-      mesh(roof, paper, 0, 0.139, 0, g).scale.x = 1.03;
-      box(0, 0.173, 0, 0.13, 0.021, 0.014, color, g);
-      cyl(0, 0.135, 0.039, 0.022, 0.018, color, g).rotation.x = 0.74;
-    } else if (["Yogurt", "Ice cream", "Oats", "Coffee"].includes(p.family)) {
-      const h = p.family === "Yogurt" ? 0.136 : 0.194;
-      cyl(0, h / 2 - 0.107, 0, 0.079, h, paper, g, 0.066);
-      mesh(
-        new T.CylinderGeometry(0.08, 0.067, h - 0.008, 32, 1, true, -1.05, 2.1),
-        label(p),
-        0,
-        h / 2 - 0.107,
-        0,
-        g,
-      );
-      cyl(0, h - 0.104, 0, 0.084, 0.013, color, g);
-    } else if (["Butter", "Cheese", "Pizza"].includes(p.family)) {
-      const h = p.family === "Pizza" ? 0.17 : 0.104;
-      g.position.y += h / 2 - 0.107;
-      box(0, 0, 0, 0.173, h, 0.104, color, g, 0.006);
-      mesh(new T.PlaneGeometry(0.17, h - 0.004), label(p), 0, 0, 0.053, g);
-    } else if (["Frozen peas", "Fries", "Berries"].includes(p.family)) {
-      const bag = new T.BoxGeometry(0.158, 0.224, 0.069, 14, 18, 2);
-      const pos = bag.attributes.position;
-      for (let j = 0; j < pos.count; j++) {
-        const x = pos.getX(j),
-          y = pos.getY(j),
-          z = pos.getZ(j);
-        const air = Math.max(0, 1 - (y / 0.109) ** 4);
-        pos.setXYZ(
-          j,
-          x * (1 + 0.035 * Math.sin(y * 42)),
-          y + 0.002 * Math.sin(x * 110),
-          z *
-            (0.09 +
-              air * (1.28 - 0.81 * (x / 0.081) ** 2) +
-              0.052 * Math.sin(202 * x + 13 * y)),
-        );
-      }
-      bag.computeVertexNormals();
-      mesh(bag, label(p), 0, 0.005, 0, g);
-      for (const i of [-1, 1])
-        box(0, 0.005 + i * 0.108, 0, 0.157, 0.008, 0.009, color, g);
-    } else if (p.kind === "can") {
-      cyl(0, 0, 0, 0.066, 0.17, color, g);
-      for (const dir of [-1, 1])
-        cyl(0, 0.086 * dir, 0, 0.068, 0.009, brushed, g);
-      mesh(
-        new T.CylinderGeometry(0.067, 0.067, 0.16, 20, 1, true, -1.23, 2.46),
-        label(p),
-        0,
-        0,
-        0,
-        g,
-      );
-    } else {
-      box(0, 0, 0, 0.164, 0.215, 0.091, color, g, 0.007);
-      mesh(new T.PlaneGeometry(0.155, 0.204), label(p), 0, 0, 0.046, g);
-    }
-    return g;
+  const packages=makePackages({group,mesh,oval,cyl,box,paint,metal,brushed,paper,label});
+  function unit(p,parent,x,y,z){
+    if(p.kind==="candle")return impulse.jar(p,parent,x,y,z);
+    const base=y-(p.kind==="can"?.115:.134)+.0247;
+    return packages(p,parent,x,base,z);
   }
   const stock = makeStock(world, renderer);
   const impulse=impulseDisplay({group,box,cyl,mesh,oval,panel,paint,lumber,metal,brushed,stock,shade});
@@ -355,27 +289,9 @@ export async function makeMarket({
       for (let i = -1; i <= 1; i += 2)
         box((i * w) / 2, 1.217, 0.1, 0.064, 2.39, 0.96, steel, g);
       if (frozen) {
-        const door = group(x, 0, z, world);
-        door.rotation.y = angle;
-        box(0, 1.286, 0.646, w, 2.26, 0.032, frost, door);
         for (const k of [-1, 1])
           box(k * (w / 2 - 0.022), 1.25, 0.618, 0.022, 2.24, 0.028, warm, g);
-        for (let j = -1; j <= 1; j++) {
-          box((j * w) / 3, 1.24, 0.664, 0.035, 2.28, 0.04, steel, door);
-          box(
-            (j * w) / 3 + 0.089,
-            1.27,
-            0.732,
-            0.046,
-            0.654,
-            0.07,
-            metal,
-            door,
-          );
-        }
-        for (const h of [0.142, 2.392])
-          box(0, h, 0.654, w, 0.05, 0.058, steel, door);
-        doors.push(door);
+        doors.push(makeCoolerDoor({station:s,world,group,box,frost,steel,metal}));
       }
     }
     const span = w / products.length;
@@ -595,7 +511,7 @@ export async function makeMarket({
     }
   }
   for (const x of [-0.54, 0.54]) box(x, 1.9, -1.71, 1.07, 3.8, 0.07, lumber[3]);
-  checkoutLanes({lanes,group,box,cyl,mesh,oval,panel,paint,metal,brushed,steel,wood,lumber,shade,still,rng,green,belt});
+  const setSigns = checkoutLanes({lanes,group,box,cyl,mesh,oval,panel,paint,metal,brushed,steel,wood,lumber,shade,still,rng,green,belt});
   // Warm timber trusses, a glazed clerestory and the produce water tower.
   const tower = group(19.18, 0, 14.99);
   for (const i of [-1, 1])
@@ -686,12 +602,13 @@ export async function makeMarket({
   shelf(-7, -1.69, 0, 6.14);
   panel(8.7, 2.56, 32.24, 4.95, 1.2, "#174332", [
     ["SELF CHECKOUT", 0.31, 0.31, "bold"],
-    ["CLOSED   /   PLEASE USE LANES 1 – 4", 0.73, 0.14, "800", "#ffc977"],
+    ["CLOSED   /   USE THE GREEN LANE", 0.73, 0.14, "800", "#ffc977"],
   ]).rotation.y = Math.PI;
   plantings({ still, mesh, cyl, paint, group, metal, box, wood, shade });
   window.loadShop?.(72,"Meeting the team");
   await new Promise(requestAnimationFrame);
   const staff = await makeStaff(world, {
+    lanes, setSigns,
     panel,
     box,
     cyl,
@@ -719,7 +636,9 @@ export async function makeMarket({
   stock.build();
   return {
     ...stock,
-    kitchen:kitchen({renderer,world,mesh,group,box,cyl,shade,paint,metal,lumber,maps,panel,oval}),
+    bonuses:makeMinuteBonuses({world,paint,shade}),
+    wet:makeWetFloor({world,group,mesh,box,paint}),
+    kitchen:await kitchen({renderer,world,mesh,group,box,cyl,shade,paint,metal,lumber,maps,panel,oval}),
     doors,
     staff,
     shoppers,

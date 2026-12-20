@@ -136,6 +136,9 @@ export async function makeOrchard({
       [0.02, 0.089],
       [0, 0.088],
     ],
+    Potato: [[0,-.076],[.029,-.073],[.046,-.06],[.055,-.032],[.058,.002],[.051,.045],[.038,.067],[.021,.075],[0,.077]],
+    Onion: [[0,-.061],[.022,-.059],[.056,-.045],[.067,-.02],[.068,.011],[.055,.041],[.03,.057],[.012,.071],[0,.072]],
+    Stone: [[0,-.067],[.033,-.054],[.06,-.029],[.067,.003],[.06,.04],[.044,.056],[.024,.059],[.009,.05],[0,.046]],
     Lemon: [
       [0, -0.076],
       [0.013, -0.071],
@@ -166,12 +169,29 @@ export async function makeOrchard({
     const kind = p.family;
     if (!surfaces.has(p)) {
       const variant={
-        "Gala apple":["Apples",1,0xffdb94],Honeycrisp:["Apples",2,0xff9579],"Pink Lady":["Apples",1,0xffbed9],
+        "Gala apple":["Apples",1,0xffdb94],Honeycrisp:["Apples",1,0xffd2a4],"Pink Lady":["Apples",1,0xffbed9],
         Mandarin:["Orange",4,0xffcf84],"Blood orange":["Orange",4,0xfd8569],Tangerine:["Orange",4,0xffbc41],
-        Potato:["Lemon",2,0xab876a],"Red onion":["Orange",1,0x96458e],"Yellow onion":["Orange",2,0xdaaa7b],
-        Nectarine:["Orange",1,0xffaa78],Apricot:["Orange",2,0xffad6b],"Asian pear":["Apples",5,0xf6d9a1],
-        Tomato:["Orange",1,0xe73923],Avocado:["Pear",0,0x537333], Lime:["Lemon",0,0xbedd48], Plum:["Orange",1,0xa063ac], Peach:["Orange",2,0xf79363],Grapefruit:["Orange",4,0xffeeee]}[kind];
+        Potato:["Potato",5,0xbf9665],"Red onion":["Onion",2,0xb4659b],"Yellow onion":["Onion",2,0xe2ba77],
+        Nectarine:["Stone",1,0xffaa78],Apricot:["Stone",2,0xffad6b],"Asian pear":["Apples",5,0xf6d9a1],
+        Tomato:["Orange",1,0xe73923],Avocado:["Pear",0,0x537333], Lime:["Lemon",0,0xbedd48], Plum:["Stone",1,0xa063ac], Peach:["Stone",2,0xf79363],Grapefruit:["Orange",4,0xffeeee]}[kind];
       const map = swatch(variant?variant[1]:p.station * 3 + p.i);
+      if(kind.includes("onion") || kind==="Potato" || variant?.[0]==="Stone"){
+        const c=map.image.getContext("2d");
+        const soil=kind==="Potato",onion=kind.includes("onion");
+        c.fillStyle=soil?"#fbeedbdb":onion?"#fff1ecf3":"#fff1ddc2";
+        c.fillRect(0,0,512,336);
+        if(onion){
+          for(let j=0;j<93;j++){
+            c.fillStyle=j%3?"#fffae92b":"#73244029";
+            c.fillRect(j*5.56,0,1.3+Math.sin(j)*.8,336);
+          }
+        } else for(let j=0;j<4550;j++){
+          c.fillStyle=soil&&j%173===0?"#692f10aa":j%3?"#99331128":"#fff7dd61";
+          c.beginPath();
+          c.arc((j*111.08)%512,(j*73.373)%336,soil&&j%173===0?3.7:1.04,0,Math.PI*2);
+          c.fill();
+        }
+      }
       const mat = new T.MeshStandardMaterial({
         map,
         color:variant?variant[2]:0xffffff,
@@ -191,7 +211,8 @@ export async function makeOrchard({
           z = pos.getZ(i),
           y = pos.getY(i);
         const t = Math.atan2(x, z);
-        const lobe = Math.sin(t * 5 + 0.42) * 0.024;
+        const seam = variant?.[0]==="Stone" && z>0 ? .109*Math.exp(-t*t*27) : 0;
+        const lobe = kind==="Potato" ? Math.cos(74*y+2*t)*.045+Math.sin(4*t+92*y)*.025 : Math.sin(t*5+.42)*.024-seam;
         pos.setXYZ(
           i,
           x * (1 + lobe),
@@ -199,7 +220,7 @@ export async function makeOrchard({
           z * (1 + lobe),
         );
         const ao = 0.39 + 0.61 * T.MathUtils.smoothstep(y, -0.06, 0.023);
-        colors.push(ao, ao, ao);
+        colors.push(ao, ao*(1-2*seam), ao*(1-3*seam));
       }
       geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
       geo.computeVertexNormals();

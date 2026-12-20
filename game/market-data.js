@@ -57,11 +57,12 @@ export const counters = [
     0,
     0,
     0,
-    1.56,
+    2.34,
     "bread",
     [
       ["Bread", "Italian", 449, "ce8431", "The long one for garlic bread."],
       ["Bread", "Sourdough", 699, "ab631f", "The tangy one for toast."],
+      ["Bread", "Rye bread", 649, "723c1c", "The dark, seeded brick loaf."],
     ],
   ],
   [
@@ -98,7 +99,7 @@ export const counters = [
   ],
   [
     "Canned goods",
-    -2.05,
+    1.8,
     23.36,
     0,
     1.66,
@@ -116,7 +117,7 @@ export const counters = [
   ],
   [
     "Pantry",
-    -9.75,
+    -5.9,
     23.36,
     0,
     1.66,
@@ -338,7 +339,7 @@ export function review(
   list,
   basket,
   seconds,
-  { asks = 0, open = false, beerOpen=false, bag = true } = {},
+  { asks = 0, open = false, beerOpen=false, wetCrossings=0, bag = true } = {},
 ) {
   const missed = [],
     wrong = [],
@@ -370,6 +371,7 @@ export function review(
   deduct("Texts", Array.isArray(asks) ? asks.reduce((total,f)=>total+textCost(f),0) : asks * 10);
   deduct("Freezer left open", open ? 15 : 0);
   deduct("Cooler left open",beerOpen?15:0);
+  deduct("Wet floor", 10*wetCrossings);
   deduct("Paper bag", bag ? 0 : 1);
   const items = basket.length * 25,
     bonus = Math.round(

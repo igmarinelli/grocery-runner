@@ -196,6 +196,7 @@ export function scoreboard(ui, format, read, save) {
     } catch {}
   }
   return {
+    timeout(){ end.textContent="Leaderboard"; run=null; },
     prepare,
     start,
     finish,

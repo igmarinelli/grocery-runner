@@ -50,3 +50,27 @@ Create a finished cinematic social preview image, extra wide landscape aspect ra
 Keep this exact wide Grocery Runner cinematic poster design, logo and typography, background, husband, hands, composition, colors and layout. Edit just his black smartphone into a realistic unmistakable iPhone 15 Pro in light natural titanium metal. Show the back, including the polished centered Apple logo, raised rounded-square camera island in upper left and three black lenses in a triangle, small flash. Maintain the correct hand grip and anatomy, the exact rest of the artwork, extra-wide 1.91:1 composition. No extra text.
 
 Precise retouch of the smartphone in this existing image. Keep the entire scene, title, face, composition and proportions unchanged. Fix the incorrect layering where the dark Apple emblem overlaps the index fingertip. The fingertip should be continuous natural peach skin with a fingernail, IN FRONT of the logo with absolutely no mark on the finger. The Apple emblem is small and centered on the metal back of the iPhone, partially OCCLUDED BY the finger, and should only be visible on the silver metal surface of the phone. Lower the index finger slightly if needed to leave more room below the camera module. Preserve the three cameras and silver iPhone. Same 1.91:1 wide thumbnail.
+
+## [Pantry](../game/assets/Pantry.png)
+
+A print-ready rectangular texture atlas of grocery label photographs for a 3D game. Landscape 6:5. EXACTLY SIX COLUMNS, FIVE ROWS, 30 equal square photos in a perfect grid. No gutters, margins, text, letters, labels, borders or packaging. Premium realistic food photography, colorful full bleed backgrounds with varied color contrasting with food, detailed editorial overhead close ups with drop shadows; each subject centered taking up 75 percent of its own tile. All rows same height. Exact order left to right:
+Row 1 Granola clusters with almonds|Bowl of bran flakes|Golden cornflakes|Muesli oats with raisins|Stack of fluffy pancakes|Rolled oats
+Row 2 White flour and wheat stalks|White sugar cubes|Pile of baking soda on a spoon|Chocolate fudge brownies|Layered vanilla birthday cake|Yellow corn with bowl of cornstarch
+Row 3 Green tea in cup with leaf|Black tea in cup|Chamomile flowers|Fresh mint leaves|Decaf coffee beans|Espresso cup crema
+Row 4 Golden twisted pretzels|Buttered popcorn|Round puffed rice cakes|Graham crackers|Granola bars|Raisins cashews trail mix
+Row 5 Straight dried spaghetti|Penne pasta|Fusilli spirals|Quinoa|Brown rice|Couscous
+
+## [Soups, drinks, grains and fruit](../game/assets/Sundries.png)
+
+A print-ready rectangular texture atlas of grocery label photographs for a 3D game. Landscape 6:5. EXACTLY SIX COLUMNS, FIVE ROWS, 30 equal square photos in a perfect grid. No gutters, margins, text, letters, labels, borders or packaging. Premium realistic food photography, colorful full bleed backgrounds with varied color contrasting with food, detailed editorial overhead close ups with drop shadows; each subject centered taking up 75 percent of its own tile. All rows same height. Exact order left to right:
+Row 1 Chickpeas|Cooked lentils|Red kidney beans|Cooked white beans|Chicken soup|Bowl of beef broth
+Row 2 Lime wedges|Mixed berries|Lemons|Peach halves|Sparkling water and ice cubes|Pink grapefruit
+Row 3 Golden taco shells|Rice noodles|Yellow polenta|Ramen noodle soup|Orzo pasta|Thick udon noodles
+Row 4 Shortbread fingers|Oatmeal cookies|Layered vanilla wafers|Ginger snap cookies|Fig bars showing inside|Almond biscotti
+Row 5 Golden pineapple rings|Fruit cocktail|Apricot halves|Mandarin wedges|Red cherries|Sliced pears
+
+## [Branded label studies](../game/assets/Brands.png)
+
+These are generated approximations for the game. The respective brands retain their marks. No endorsement is implied.
+
+Create a single flat texture atlas for a detailed 3D game asset, 3 columns by 2 rows exactly, nearly square total sheet. Six equally-sized vertical rectangular label graphics side by side, seamless full bleed touching edges. FLAT LABEL ART ONLY. NO CANS NO CURVATURE no lighting, no mockup, no shadows or gaps, no outlines around the panels. Highly realistic authentic illustrated commercial US supermarket label designs. Keep all words and main graphic elements centred within each tile away from edges. First row left: Heineken original lager, green background with red star, crisp white Heineken wordmark. First row middle: Sierra Nevada Pale Ale illustrated green mountain landscape, yellow curved logo. First row right: Pilsner Urquell, ivory and green with red wax seal and bold green script. Bottom row left: Campbell's condensed Tomato Soup label, classic red top half with white script “Campbell’s”, gold medallion centered then “Tomato” “SOUP” on white. Bottom row middle: Campbell's Chicken Noodle Soup same format classic red above white and gold. Bottom right: classic blue Barilla Penne pasta front flat design, red oval white logo and golden pasta. Keep designs beautifully accurate. Labels entirely fill each cell, no border around grid.

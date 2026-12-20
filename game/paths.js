@@ -88,18 +88,18 @@ export function directions(here) {
     return { distance, path };
   };
 }
-export function hints(here, remaining) {
+export function hints(here, remaining, openLane) {
   const route = directions(here);
   const stops = remaining.length
     ? remaining.map((p) => counters[p.station].approach)
-    : lanes.map((l) => [l.x, l.z - 1.6]);
+    : (openLane ? [openLane] : lanes).map((l) => [l.x, l.z - 1.6]);
   return stops
-    .map(route)
+    .map((stop, i) => ({ ...route(stop), item: remaining[i] }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, remaining.length ? 3 : 1);
 }
-export function radar(ui, here, yaw, remaining) {
-  const paths = hints(here, remaining);
+export function radar(ui, here, yaw, remaining, openLane) {
+  const paths = hints(here, remaining, openLane);
   const ctx = ui.radar.getContext("2d");
   ctx.clearRect(0, 0, 320, 320);
   ctx.save();
@@ -110,6 +110,10 @@ export function radar(ui, here, yaw, remaining) {
   ctx.fillStyle = "#b6cebd60";
   const rect = (x, z, w, h) => ctx.fillRect(x, z, w, h);
   for (const [x, z, r, b] of fixtures) rect(x, z, r - x, b - z);
+  if (openLane && !remaining.length) {
+    ctx.fillStyle = "#90ffb5";
+    rect(openLane.x - 1.65, openLane.z - 0.3, 3.3, 0.7);
+  }
   ctx.strokeStyle = "#fff9e963";
   ctx.lineWidth = 0.09;
   const [left, back, right, front] = perimeter;

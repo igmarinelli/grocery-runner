@@ -1,4 +1,9 @@
-import {makeGroundCues} from "./ground-cues.js";
+import { remainingSeconds } from "./clock.js";
+import { approachLane } from "./checkout.js";
+import { warning as wetFloorWarning } from "./wet-floor.js";
+import { pointFeed, shoppingPoints, signed, packedValue, settlement } from "./point-feed.js";
+import {assignment,chooseReaction,greetings,nextButcherLine} from "./reactions.js";
+import {makeGroundCues,routeColors,cueRange} from "./ground-cues.js";
 import {makePressure} from "./pressure.js";
 import {inBasket} from "./basket-look.js";
 import {randomNickname} from "./nickname.js";
@@ -15,6 +20,47 @@ import {
   free,
 } from "./market-data.js";
 import { radar } from "./paths.js";
+
+// These belong to the run, independent of the current number of groceries.
+export function makeRunPrompts(random = Math.random) {
+  let picked = false, leon = null, metJoy = false, until = 0, reorder = false;
+  function welcome(now) {
+    until = now + 4200;
+    reorder = false;
+    return (leon = nextButcherLine());
+  }
+  return {
+    cancelCut() { reorder = true; },
+    order(now) {
+      // The first selection belongs to the existing conversation.
+      if (leon && !reorder) return;
+      return welcome(now);
+    },
+    get butcherLine() { return leon?.text; },
+    pickedUp() { picked = true; },
+    get approach() { return picked ? "" : "Walk up to a display"; },
+    speaking(now) { return now < until; },
+    greet(now, pos, yaw, pitch, lane, butcher, busy) {
+      const dx = butcher.x - pos.x, dz = butcher.z - pos.z;
+      const dy = 1.62 - pos.y;
+      const distance = Math.hypot(dx, dy, dz);
+      // A little hysteresis avoids replaying lines on the edge of the range.
+      if (distance > 4.65) leon = null;
+      if (busy || now < until) return;
+      if (lane && !metJoy) {
+        metJoy = true;
+        until = now + 2500;
+        const k = random() < 0.5 ? 0 : 1;
+        return { speaker: 1, voice: 10 + k, text: greetings[1 + k], name: "Joy" };
+      }
+      if (leon || pos.z <= 0) return;
+      const toward = dy * Math.sin(pitch) -
+        (dx * Math.sin(yaw) + dz * Math.cos(yaw)) * Math.cos(pitch);
+      if (distance > 4 || toward < 0.94 * distance) return;
+      return welcome(now);
+    },
+  };
+}
 
 export function errand({
   ui,
@@ -40,10 +86,38 @@ export function errand({
   const cues=makeGroundCues(world);
   cues.group.visible=false;
   let routes=[],pressure=makePressure();
+  let prompts=makeRunPrompts();
+  let wetCrossings=0, extraMinutes=0, fastPick=false, elapsed=0;
+  const timeLeft = seconds => remainingSeconds(seconds,extraMinutes);
+  function collectMinute(){
+    if (extraMinutes>=2) return;
+    extraMinutes++;
+    points.show("Time bonus", "+1 MIN");
+    [523,659,784,1047,1568].forEach((note,i)=>fx()?.tone(note,note,.22,.038,i*.065));
+  }
+  function expire(){
+    finishRun();
+    document.exitPointerLock?.();
+    clearTimeout(replyTimer);
+    clearTimeout(noticeTimer);
+    ui.message.hidden=true;
+    displays.shoppers.captions.clear();
+    points.clear();
+    fx()?.stopSpeech();
+    fx()?.tone(440,110,.48);
+    ui.picture.classList.add("wrong","closeup");
+    ui.outcome.textContent="Unranked   /   Time limit";
+    ui.verdict.textContent="Time’s up!";
+    ui.quote.textContent="“Babe, I’ve already ordered dinner.”";
+    ui.receipt.textContent=contents().length+" in your basket. Pay before the clock runs out. Look for +1 MIN badges in the aisles.";
+    ui.again.textContent="New list   →";
+    board.timeout();
+    showScore();
+  }
   ui.list.innerHTML =
     '<div id="count"></div><div id="tasks"></div><div id="earned"></div>';
   const [count, tasks, earned] = ui.list.children;
-  ui.guide.innerHTML = "Head to checkout";
+  const points = pointFeed(ui.message);
   ui.course.textContent = "02   /   The market run";
   const key = "grocery-runner:market:2";
   const read = (k, fallback) => {
@@ -66,7 +140,7 @@ export function errand({
     open = false, beerOpen=false,beerTexted=false,
     asked = new Set(),
     focus = null,
-    lane,
+    lane, closedLane,
     station;
   let lastGuide = 0,
     down = false,
@@ -121,13 +195,17 @@ export function errand({
           "</div>",
       )
       .join("");
+    const total = shoppingPoints(n, asked) - wetCrossings * 10;
+    earned.classList.toggle("negative", total < 0);
     earned.innerHTML =
-      "<span>" + n + " in basket</span> <strong>+" + 25 * n + " pts</strong>";
+      "<span>" + n + " in basket</span> <strong>" + signed(total) + " pts</strong>";
     lastGuide = -1000;
   }
+  let listNumber = read("listNumber",0);
+  let request=assignment(listNumber);
   function brief() {
     ui.brief.innerHTML =
-      "“Babe, don’t forget anything. I’m very hungry!”<div>" +
+      "“"+request.text+"”<div>" +
       list.map(label).join(" · ") +
       "</div>";
     ui.best.textContent = best()
@@ -147,6 +225,8 @@ export function errand({
   async function prepare() {
     list = await board.prepare(list,ui.nickname.value);
     ui.nickname.value=board.nickname;
+    request=assignment(listNumber++);
+    save("listNumber",listNumber);
     brief();
   }
   function reset(retry) {
@@ -159,16 +239,25 @@ export function errand({
       save("history", history);
     }
     displays.reset();
+    lane = closedLane = null;
+    displays.staff.startShift();
+    ui.guide.textContent = "Checkout · Lane 0" + displays.staff.openLane.number;
+    wetCrossings=extraMinutes=elapsed=0;
+    fastPick=false;
+    displays.wet.reset();
+    displays.bonuses.reset(displays.wet.center);
     displays.shoppers.reset();
+    prompts=makeRunPrompts();
     slots.fill(null);
     hand = hover = focus = station = null;
     asked.clear();
+    points.clear();
     down = open = beerOpen = beerTexted = false;
     pressure=makePressure();nextReminder=0;delete ui.clock.dataset.pace;
 
     displays.highlight(null);
     ui.guide.hidden = true;
-    for(const door of displays.doors) door.position.y=0;
+    for(const door of displays.doors) door.reset();
     pos.set(entry[0], 1.604, entry[1]);
     cursor.set(0, 0);
     clearTimeout(noticeTimer);
@@ -206,7 +295,7 @@ export function errand({
       row.textContent=message;
       thread.append(row);
     };
-    bubble("Babe, don’t forget anything. I’m very hungry!","received");
+    bubble(request.text,"received");
     bubble(list.map(label).join(" · "),"received");
     for (const p of asked) {
       bubble(questions[p.family],"sent");
@@ -226,6 +315,8 @@ export function errand({
         if(asked.has(p)||!thread.isConnected)return;
         asked.add(p);
         play();
+        goal();
+        points.show("Text · " + (p.family === "Steak" ? "Meat" : p.family), -textCost(p.family));
         fx()?.tone(420,830,.105,.029);
         clearTimeout(replyTimer);
         replyTimer=setTimeout(()=>notify(reply(p)),380);
@@ -237,9 +328,13 @@ export function errand({
   function finish(bag) {
     clearTimeout(replyTimer);
     const questionsSent=Array.from(asked,p=>p.family);
+    displays.shoppers.captions.clear();
     const seconds = finishRun();
-    const penalties={asks:questionsSent,open,beerOpen,bag};
+    if (!timeLeft(seconds)) return expire();
+    const penalties={asks:questionsSent,open,beerOpen,bag,wetCrossings,extraMinutes};
     const r = review(list, contents(), seconds, penalties);
+    const {paid, home} = settlement(r);
+    points.stage(paid, 4);
     board.finish(r, seconds, contents(), penalties);
     const pb = r.win && (!best() || seconds < best());
     if (pb) save("best" + list.length, seconds);
@@ -249,22 +344,9 @@ export function errand({
       ? (pb ? "Personal best" : "Approved") + "  /  " + list.length + " items"
       : "Unranked   /   " + r.score + " points";
     ui.verdict.textContent = r.win ? r.score + " points" : "Game over";
-    ui.quote.textContent = r.wrong.length
-      ? "“You got " +
-        r.wrong[0][0].name +
-        ". I wanted " +
-        r.wrong[0][1].name +
-        "!”"
-      : r.missed.length
-        ? "“You forgot the " + label(r.missed[0]).toLowerCase() + "!”"
-        : r.impulse.length
-          ? "“I didn’t ask for " + r.impulse[0].name + "!”"
-          : "“You remembered the " +
-            list.find((p) => p.family === "Bread").name.toLowerCase() +
-            " and the " +
-            list.find((p) => p.family === "Steak").name.toLowerCase() +
-            "!”";
-    if(r.gifts.length)ui.quote.textContent="“Oh baby, you didn’t have to!” "+(r.wrong.length||r.missed.length||r.impulse.length?ui.quote.textContent:"");
+    const reaction=chooseReaction(r,seconds,read("lastReaction",-1));
+    save("lastReaction",reaction.voice);
+    ui.quote.textContent="“"+reaction.text+"”";
     const rows = [
       ["Basket", r.items],
       ["Time bonus", r.bonus],
@@ -290,26 +372,30 @@ export function errand({
     ui.again.textContent = "New list   →";
     const reveal=r.wrong[0]?.[0] ?? r.extra[0] ?? contents().find(p=>p.kind==="bread") ?? contents().at(-1);
     displays.kitchen.start(contents(),reveal,bag,fx(),()=> {
+      points.clear();
       showScore();
       fx()?.tone(r.win ? 352 : 285, r.win ? 704 : 92, 0.38);
-    });
+    },reaction,()=>points.stage(home));
   }
   function payment(bag) {
     const total=money(contents().reduce((s,p)=>s+p.cents,0));
     const id=contents().some(p=>["beer","wine"].includes(p.kind));
-    dialog("pay","Joy   /   Lane 0"+lane.number,id?"ID checked ✓":"All set?",
-      (id?"“Honey, you’re so young!”  ·  ":"")+contents().length+(contents().length===1?" item  ·  ":" items  ·  ")+(bag?"Reusable bag":"Paper bag  −1 pt")+
+    if (id) displays.shoppers.say("Honey, you’re so young!", displays.staff.positions[1], 2300);
+    dialog("pay","Lane 0"+lane.number,id?"ID checked ✓":"All set?",
+      contents().length+(contents().length===1?" item  ·  ":" items  ·  ")+(bag?"Reusable bag":"Paper bag  −1 pt")+
       (remaining.length?" · "+remaining.length+" still on the list":""),
-      "Pay  "+total,"Change bag",()=>finish(bag),()=>atRegister(false));
+      "Pay  "+total,"Change bag",()=>finish(bag),atRegister);
     ui.dialog.dataset.screen="payment";
     ui.yes.animate([{opacity:.55},{opacity:1}],{duration:200});
   }
-  function atRegister(greet=true) {
+  function atRegister() {
     fx()?.tone(1320, 1320, 0.21);
-    if (greet && !remaining.length) fx()?.speak(7, displays.shoppers.lines[7], 1);
+    const cashier = displays.staff.positions[1];
+    if (!displays.shoppers.captions.active(cashier))
+      displays.shoppers.say("Hey honey, your wife must be hungry, huh?", cashier);
     dialog(
       "pay",
-      "Joy   /   Lane 0" +
+      "Lane 0" +
         lane.number +
         "   /   " +
         money(contents().reduce((s, p) => s + p.cents, 0)),
@@ -318,7 +404,7 @@ export function errand({
         ? "You still have " +
             remaining.length +
             " on the list. Escape to keep shopping."
-        : "“Hey honey, your wife must be hungry, huh?”",
+        : "Everything on the list is in your basket.",
       "I brought one",
       "I need a bag   −1 pt",
       () => payment(true),
@@ -329,6 +415,7 @@ export function errand({
     displays.highlight(null);
     const m = p.model;
     if (fromShelf) {
+      prompts.pickedUp();
       displays.lift(p);
       if (p.kind === "meat") displays.staff.wrap(p);
     }
@@ -358,6 +445,7 @@ export function errand({
     if (idx < 0) return;
     const p = hand;
     slots[idx] = p;
+    points.show("Packed · " + p.name, packedValue);
     hand = null;
     const point = new T.Vector3(
       ((idx % 4) - 1.5) * 0.094,
@@ -389,6 +477,11 @@ export function errand({
     fx()?.tone(698, 698, 0.2, 0.031, 0.18);
     fx()?.tone(1046, 1046, 0.24, 0.026, 0.26);
     goal();
+    if(!fastPick && elapsed<=35 && list.length-remaining.length>=3){
+      fastPick=true;
+      points.show("3 picks in 35s","Quick hands");
+      fx()?.tone(1046,1568,.3,.04,.32);
+    }
     earned.animate([{ color: "#d6ff4b", opacity: 0.45 }, { opacity: 1 }], {
       duration: 420,
     });
@@ -399,6 +492,7 @@ export function errand({
       else if (hover) {
         const p = hover;
         slots[slots.indexOf(p)] = null;
+        points.show("Removed · " + p.name, -packedValue);
         take(p, false);
       }
       return;
@@ -424,6 +518,7 @@ export function errand({
       }
       return;
     }
+    if (closedLane) return;
     if (lane && contents().length) {
       atRegister();
       return;
@@ -437,16 +532,23 @@ export function errand({
       return;
     if (focus.kind === "meat") {
       const p = focus;
-      fx()?.speak(6, displays.shoppers.lines[6], 0);
+      const greeting = prompts.order(performance.now());
+      if (greeting) speakGreeting(greeting);
+      else if (!displays.shoppers.captions.active(displays.staff.positions[0]))
+        displays.shoppers.say(prompts.butcherLine, displays.staff.positions[0], 4200);
       dialog(
         "meat",
-        "Leon   /   Butcher",
-        "How ya doing?",
-        "“One " + p.name.toLowerCase() + " for the grill, young man?”",
+        "Butcher counter",
+        p.name + "?",
+        "Fresh cut · Wrapped to order",
         "Wrap it  ·  " + money(p.cents),
         "Another cut",
         () => {
           take(p, true);
+          play();
+        },
+        () => {
+          prompts.cancelCut();
           play();
         },
       );
@@ -476,9 +578,9 @@ export function errand({
   function inspect(yaw, pitch) {
     const vx = -Math.sin(yaw),
       vz = -Math.cos(yaw);
-    lane = lanes.find(
-      (l) => Math.abs(pos.x - l.x) < 1.56 && pos.z > l.z-2.46 && pos.z < l.z && vz > 0.42,
-    );
+    const bay = approachLane(lanes, pos, vz);
+    lane = bay === displays.staff.openLane ? bay : null;
+    closedLane = lane ? null : bay;
     station = null;
     focus = null;
     let near = 2.76;
@@ -511,22 +613,27 @@ export function errand({
     if (chilled(focus) && !doorClear()) focus = null;
   }
   function doorClear() {
-    return activeDoor() && displays.doors[station.kind==="beer"?1:0].position.y > 2.12;
+    return activeDoor() && displays.doors.find(door=>door.kind===station.kind)?.clear;
+  }
+  function wetWarning() {
+    wetCrossings++;
+    points.show("Wet floor", -10);
+    goal();
+    displays.shoppers.say?.(wetFloorWarning,displays.shoppers.worker.person);
+    fx()?.speak(46,wetFloorWarning,1);
+  }
+  function speakGreeting(greeting) {
+    displays.shoppers.say(greeting.text, displays.staff.positions[greeting.speaker],
+      greeting.speaker === 0 ? 4200 : 2500);
+    fx()?.speak(greeting.voice, greeting.text, greeting.speaker);
   }
   function update(dt, now, yaw, pitch, isDown, seconds) {
-    displays.shoppers.update(dt, pos, fx(), !ui.message.hidden || isDown);
-    const cooler=displays.doors[1];
-    cooler.position.y=T.MathUtils.damp(cooler.position.y,beerOpen?2.36:0,10,dt);
-    const door = displays.doors[0];
-    door.position.y = T.MathUtils.damp(
-      door.position.y,
-      open ? 2.36 : 0,
-      10,
-      dt,
-    );
-    const pace=pressure(seconds,list.length-remaining.length,list.length);
+    for(const door of displays.doors) door.update(dt,door.kind==="beer"?beerOpen:open);
+    elapsed=seconds;
+    const pace=pressure(seconds,list.length-remaining.length,list.length,timeLeft(seconds));
     if(pace.stage)ui.clock.dataset.pace=pace.stage;
     else delete ui.clock.dataset.pace;
+    if(pace.breath && !fx()?.speaking && ui.message.hidden)fx()?.exhale();
     if(pace.tick)fx()?.ticking(pace.stage,pace.beat);
     if(pace.remind && seconds>=nextReminder && ui.message.hidden){
       notify(nextReminder===0?"Babe, how’s the list coming along?":"Baby, why are you taking so long? I’m starving.");
@@ -537,15 +644,39 @@ export function errand({
     hover = null;
 
     inspect(yaw, pitch);
+    const audio = fx();
+    const occupied = !ui.message.hidden || down || audio?.speaking;
+    const greeting = prompts.greet(now, pos, yaw, pitch, lane, displays.staff.positions[0],
+      occupied || displays.shoppers.captions.active());
+    if (greeting) speakGreeting(greeting);
+    const staffSpeaking = prompts.speaking(now);
+    displays.shoppers.update(dt, pos, audio, occupied || staffSpeaking);
     const locked = chilled(station) && !doorClear();
     if (!down || hand) displays.highlight(!down && !hand && !locked ? focus : null);
     cues.group.visible=!down && (remaining.length>0 || !lane);
-    ui.guide.hidden = down || remaining.length > 0 || !!lane;
+    ui.guide.hidden = down || remaining.length > 0 || !!lane || !!closedLane;
     if (now - lastGuide > 65) {
-      routes=radar(ui, [pos.x, pos.z], yaw, remaining);
+      routes=radar(ui, [pos.x, pos.z], yaw, remaining, displays.staff.openLane).filter(r=>r.distance<cueRange);
+      // The exact list entry follows its route even when several products
+      // share the same department or the nearest three change while running.
+      for(let i=0;i<list.length;i++){
+        const dot=tasks.children[i].firstElementChild;
+        const rank=routes.findIndex(r=>r.item===list[i]);
+        const next=rank<0?"":String(rank+1);
+        if((dot.dataset.route??"")===next)continue;
+        if(next){
+          dot.dataset.route=next;
+          dot.style.setProperty("--route-color",routeColors[rank]);
+          dot.setAttribute("aria-label","Floor arrow "+next);
+        }else{
+          delete dot.dataset.route;
+          dot.style.removeProperty("--route-color");
+          dot.removeAttribute("aria-label");
+        }
+      }
       lastGuide = now;
     }
-    if(cues.group.visible)cues.update(pos,yaw,routes,now);
+    if(cues.group.visible)cues.update(pos,yaw,routes,now,camera);
     // Keep instructions clear of the projected route, including when a
     // short sightline forces a marker down toward the bottom of the view.
     const raised = ui.prompt.classList.contains("aboveCues");
@@ -587,6 +718,8 @@ export function errand({
             ? " · R Open"
             : "<kbd>E</kbd> Return"
           : "");
+    else if (closedLane)
+      prompt = "Lane 0" + closedLane.number + " closed · Use lane 0" + displays.staff.openLane.number;
     else if (lane)
       prompt = contents().length
         ? "<kbd>E</kbd> Check out · Lane 0" + lane.number
@@ -604,15 +737,19 @@ export function errand({
             " · " +
             money(focus.cents);
     else if (station) prompt = "Aim at an item";
-    else if (!contents().length) prompt = "Walk up to a display";
+    else prompt = prompts.approach;
     if (!down && !locked && chilled(station))
       prompt += " <kbd>R</kbd> Close";
     ui.cross.style.translate =
       down && !hand ? cursor.x + "px " + cursor.y + "px" : "0 0";
-    ui.cross.classList.toggle("target", !!(down?hover:focus || lane));
+    ui.cross.classList.toggle("target", !!(down?hover:!closedLane && (focus || lane)));
     return prompt;
   }
   return {
+    timeLeft, collectMinute, expire,
+    get wetCrossings(){return wetCrossings;},
+    wetWarning,
+    get request(){return request;},
     hideCues(){cues.group.visible=false;},
     get focus() {
       return focus;

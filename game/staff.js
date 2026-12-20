@@ -1,3 +1,4 @@
+import { checkoutShift } from "./checkout.js";
 import { expressions } from "./expression.js";
 import { neck } from "./neck.js";
 import { tailor } from "./materials.js";
@@ -32,7 +33,7 @@ function combine(root) {
 
 export async function makeStaff(
   world,
-  { panel, box, cyl, metal, wood, warm, paint, rng, group, mesh, oval },
+  { panel, box, cyl, metal, wood, warm, paint, rng, group, mesh, oval, lanes, setSigns },
 ) {
   const { scene } = await new GLTFLoader().parseAsync(model.buffer, "");
   combine(scene);
@@ -43,6 +44,14 @@ export async function makeStaff(
     for (const joint of ["Reach","Rest"]) {
       const group = actor.getObjectByName(name+joint);
       neck(actor.getObjectByName(name+joint+"Elbow"),group,group.position.clone());
+    }
+    for (const sign of [-1,1]) {
+      const foot = group(sign*.119,0,0,actor);
+      foot.rotation.y=sign*.12;
+      cyl(0,.162,0,.068,.168,0x243139,foot,.09);
+      oval(0,.092,.008,.072,.089,.092,0x202628,foot);
+      oval(0,.063,.071,.076,.056,.139,0x22292c,foot);
+      box(0,.024,.059,.151,.044,.287,0x12181b,foot,.021);
     }
     actor.position.set(x, 0, z);
     actor.rotation.y = side ? Math.PI : 0;
@@ -63,7 +72,8 @@ export async function makeStaff(
     return { actor, head, arm, side,pose:expressions(head,name) };
   };
   const leon = clerk("Leon", 6.3, -0.805, false),
-    joy = clerk("Joy", -2.67, 30.88, true);
+    joy = clerk("Joy", lanes[2].x + 0.23, lanes[2].z + 0.74, true);
+  const shift = checkoutShift(lanes, joy.actor.position, setSigns);
   world.add(scene);
   const scanner = group(0.126, 0.079, 0.369, joy.arm);
   scanner.rotation.x = 0.38;
@@ -242,13 +252,12 @@ export async function makeStaff(
   const cam = new T.PerspectiveCamera(43, 1, 0.022, 10);
   const quiet = matchMedia("(prefers-reduced-motion: reduce)");
   let since = 0;
-  function frame(view, mode, time, lane) {
+  function frame(view, mode, time) {
     const focus = mode === "meat" ? leon : mode === "pay" ? joy : null;
     if (!focus) since = 0;
     if (focus && !since) since = time;
     const t = quiet.matches ? 1 : (time - since) * 0.001;
     const approach = quiet.matches ? 1 : 1 - Math.exp(-8 * t);
-    if (lane) joy.actor.position.x = lane.x + 0.23;
     const near = focus || (view.position.z > 16 ? joy : leon);
     const p = near.actor.position,
       flip = near.side ? -1 : 1;
@@ -287,5 +296,9 @@ export async function makeStaff(
     wrapped.visible = focus === leon;
     return focus ? cam : view;
   }
-  return { positions:[leon.actor.position,joy.actor.position],frame, wrap, dress: (maps) => tailor(scene, maps) };
+  return {
+    get openLane() { return shift.openLane; },
+    startShift: shift.start,
+    positions:[leon.actor.position,joy.actor.position],frame, wrap, dress: (maps) => tailor(scene, maps)
+  };
 }

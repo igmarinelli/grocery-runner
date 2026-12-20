@@ -12,7 +12,7 @@ export async function silentBrowser(options={}) {
         window.spoken=[];
         window.clipStarts=[];
         if(window.speechSynthesis){
-          window.speechSynthesis.speak = utterance => {window.spoken.push(utterance.text)};
+          window.speechSynthesis.speak = utterance => {window.spoken.push(utterance.text);queueMicrotask(()=>{utterance.onstart?.();utterance.onend?.()})};
           if(!Object.hasOwn(window.speechSynthesis,"speak")) throw Error("Speech output active");
         }
         const connect=AudioNode.prototype.connect;

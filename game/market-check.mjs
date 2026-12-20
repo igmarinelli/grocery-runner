@@ -1,6 +1,7 @@
 import {silentBrowser} from "./silent-browser.mjs";
 import { pathToFileURL } from "node:url";
 import { strict as assert } from "node:assert";
+import { butcherLines, greetings } from "./reactions.js";
 import { goods, counters, lanes } from "./market-data.js";
 const browser = await silentBrowser({
   channel: "chrome",
@@ -43,6 +44,14 @@ const see = (txt) =>
     txt,
   );
 const state = () => p.evaluate(() => window.inspectMarket.state);
+const openLane = () => p.evaluate(() => window.inspectMarket.openLane);
+async function checkout() {
+  const lane = await openLane();
+  assert.deepEqual(lane, lanes[lane.number - 1]);
+  await at(lane.x, lane.z - 1.63, Math.PI);
+  await see("Check out · Lane 0" + lane.number);
+  return lane;
+}
 let stock;
 function facing(q) {
   const s = counters[q.station];
@@ -86,6 +95,8 @@ async function pick(q) {
   await key("e");
   if (q.kind === "meat") {
     await p.waitForSelector("#dialog.conversation:visible");
+    assert.ok(butcherLines.includes(await p.textContent("#chatter")));
+    assert.doesNotMatch(await p.textContent("#context"), /Leon/);
     await snap("butcher");
     await p.click("#yes");
     await snap("wrapped");
@@ -137,10 +148,10 @@ try {
       }
     }
     await snap("extraBasket");
-    await at(lanes[2].x,lanes[2].z-1.63,Math.PI);
+    await checkout();
     await see("Check out");await key("e");await p.click("#yes");
     assert.match(await p.textContent("#dialog"),/ID checked/);await snap("extraID");
-    await p.click("#yes");await p.waitForSelector("#finish:visible");
+    await p.click("#yes");await p.waitForSelector("#finish:visible",{timeout:18000});
     await snap("extraScore");
     console.log("Verified checkout with beer, gifts, chilled goods and fish.");
     assert.deepEqual(errors,[]);
@@ -292,9 +303,12 @@ try {
   }
   await snap("basket");
   assert.equal(await p.locator("#tasks .done").count(), list.length);
-  await at(lanes[2].x, lanes[2].z-1.63, Math.PI);
+  const firstLane = await checkout();
   await see("Check out");
   await key("e");
+  await p.waitForSelector("#dialog.conversation:visible");
+  assert.doesNotMatch(await p.textContent("#chatter"), /Joy/);
+  assert.doesNotMatch(await p.textContent("#context"), /Joy/);
   await snap("joy");
   await p.click("#no");
   await snap("payment");
@@ -307,7 +321,7 @@ try {
   await snap("unpack");
   await wait(1040);
   await snap("counter");
-  await p.waitForSelector("#finish:visible");
+  await p.waitForSelector("#finish:visible",{timeout:18000});
   await snap("paid");
   assert.match(await p.textContent("#verdict"), /points/);
   assert.match(
@@ -328,7 +342,7 @@ try {
   const full = [
     ...goods.filter((g) => g.kind === "bread"),
     ...goods.filter((g) => g.kind === "fruit").slice(0,6),
-    ...goods.filter((g) => g.kind === "can").slice(0, 7),
+    ...goods.filter((g) => g.kind === "can").slice(0, 6),
     goods.find((g) => g.kind === "box"),
   ];
   for (const q of full) await pick(q);
@@ -352,22 +366,30 @@ try {
   await key("e");
   await wait(350);
   assert.match(await p.textContent("#earned"), /16 in basket/);
+  const assigned = await openLane();
+  assert.notEqual(assigned.number, firstLane.number);
   for (const l of lanes) {
+    if (l.number === assigned.number) continue;
     await at(l.x, l.z-1.75, Math.PI);
-    await see("Check out");
+    await see("Lane 0" + l.number + " closed · Use lane 0" + assigned.number);
+    await key("e");
+    assert.equal((await state()).mode, "play");
+    assert.deepEqual(await openLane(), assigned);
+    await snap("closed-" + l.number);
   }
+  await checkout();
   await key("e");
   await p.click("#yes");
   await p.click("#yes");
   await wait(760);
   await snap("tote");
   await p.click("#unpack button");
-  await p.waitForSelector("#finish:visible");
+  await p.waitForSelector("#finish:visible",{timeout:18000});
   await snap("miss");
   assert.equal(await p.textContent("#verdict"), "Game over");
   const voices = await p.evaluate(() => [...window.spoken,...window.clipStarts]);
-  assert.ok(voices.some((s) => s.includes("young man")));
-  assert.ok(voices.some((s) => s.includes("hungry")));
+  assert.ok(voices.some((s) => butcherLines.includes(s)));
+  assert.ok(voices.some((s) => greetings.slice(1).includes(s)));
   console.log("Speech cues", voices);
   assert.deepEqual(errors, []);
   console.log(

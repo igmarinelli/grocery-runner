@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import layout from "./assets/loaves.json";
+import { ryeModel, ryeTray } from "./rye.js";
 import italian from "./assets/Italian.glb";
 import sour from "./assets/Sourdough.glb";
 import flour from "./assets/Sourdough.jpg";
@@ -222,7 +223,7 @@ export async function makeShop(canvas, market = null) {
     oval(x, y - 0.1, z, 0.074, 0.072, 0.074, warm, p);
   }
   for (const x of [-1.84, -1.08, 1.08, 1.84]) lamp(x, 2.072, -0.529);
-  function basketTray(x) {
+  function basketTray(x, name, price) {
     const g = group(x, 0.008, -0.055, counter);
     box(0, 0.024, 0, 0.678, 0.041, 0.584, wood, g, 0.012);
     shade(0, 0.047, 0, 0.895, 0.751, g);
@@ -270,14 +271,16 @@ export async function makeShop(canvas, market = null) {
       0.14,
       "#252621",
       [
-        [x < 0 ? "Italian" : "Sourdough", 0.38, 0.4, "italic bold"],
-        [x < 0 ? "$4.49   /   LOAF" : "$6.99   /   LOAF", 0.77, 0.135],
+        [name, 0.38, 0.4, "italic bold"],
+        [price + "   /   LOAF", 0.77, 0.135],
       ],
       g,
     );
   }
-  basketTray(-0.39);
-  basketTray(0.39);
+  const shift = market ? -0.39 : 0;
+  basketTray(-0.39 + shift, "Italian", "$4.49");
+  basketTray(0.39 + shift, "Sourdough", "$6.99");
+  if (market) basketTray(0.78, "Rye bread", "$6.49");
   const loader = new GLTFLoader();
   async function breadModel(bytes, url) {
     const { scene } = await loader.parseAsync(
@@ -304,7 +307,12 @@ export async function makeShop(canvas, market = null) {
     Sourdough: await breadModel(sour, flour),
   };
   const loaves = [];
-  for (const [name, x, y, z, a, b, c] of layout) {
+  const positions = layout.map(([name, x, ...rest]) => [name, x + shift, ...rest]);
+  if (market) {
+    models["Rye bread"] = ryeModel(paint);
+    positions.push(...ryeTray(0.78));
+  }
+  for (const [name, x, y, z, a, b, c] of positions) {
     const m = models[name].clone();
     m.material = m.material.clone();
     m.name = name;
@@ -320,7 +328,7 @@ export async function makeShop(canvas, market = null) {
         1.076,
         -y,
         name === "Italian" ? 0.25 : 0.41,
-        name === "Italian" ? 0.55 : 0.39,
+        name === "Italian" ? 0.55 : name === "Rye bread" ? 0.245 : 0.39,
         world,
       );
       m.addEventListener("removed", () => (foot.visible = false));

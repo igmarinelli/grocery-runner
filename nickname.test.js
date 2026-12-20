@@ -117,6 +117,35 @@ test("players can rename without losing records or claiming another player's nam
       size: first.items.length,
     },
   ]);
+  // The same server-timed attempt can finish after five minutes only
+  // with a valid extension. The saved race time is never discounted.
+  const attempt = await (await list({}, token)).json();
+  db.prepare("UPDATE attempts SET started=? WHERE id=?").run(
+    Date.now() - 310000,
+    attempt.id,
+  );
+  const finish = (extraMinutes) =>
+    worker.fetch(
+      new Request(origin + "/api/finish", {
+        method: "POST",
+        headers: { origin, cookie: token, "content-type": "application/json" },
+        body: JSON.stringify({
+          ...attempt,
+          asks: [],
+          open: false,
+          beerOpen: false,
+          bag: true,
+          extraMinutes,
+        }),
+      }),
+      { DB },
+    );
+  for (const minutes of [0, -1, 0.5, 3])
+    assert.equal((await finish(minutes)).status, 400);
+  const result = await finish(1);
+  assert.equal(result.status, 200);
+  assert.ok((await result.json()).ms >= 310000);
+  assert.equal((await finish(2)).status, 400);
   const requests = await Promise.all(
     ["yesDear", "YesDear"].map((nickname) => list({ nickname })),
   );

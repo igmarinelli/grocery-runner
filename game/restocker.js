@@ -1,3 +1,4 @@
+import { restockSpot } from "./aisles.js";
 import * as T from "three";
 import { neck } from "./neck.js";
 import { garment, shopperProfile } from "./tailoring.js";
@@ -23,9 +24,9 @@ function portraitMap(paint, portrait) {
       const iris =
         (1 - smooth(Math.hypot(x - 80, y - 326), 19, 25)) * smooth(g, 15, 37);
       const skin = smooth(r - b, 4, 70);
-      data[i] = mix(r + skin * 18, 136 + 115 * light, hair) - iris * 28;
-      data[i + 1] = mix(g + skin * 31, 95 + 152 * light, hair) + iris * 48;
-      data[i + 2] = mix(b + skin * 38, 50 + 164 * light, hair) + iris * 50;
+      data[i] = mix(r + skin * 18, 36 + 108 * light, hair) - iris * 28;
+      data[i + 1] = mix(g + skin * 31, 17 + 73 * light, hair) + iris * 48;
+      data[i + 2] = mix(b + skin * 38, 12 + 59 * light, hair) + iris * 50;
       // The reference ponytail borders the jaw. Extend the cheek tone
       // onto the newly exposed nape, staying clear of lips and eyelids.
       const border = 146 - 53 * smooth(y, 430, 569);
@@ -54,7 +55,7 @@ export function restocker({
   batch,
   stock,
 }) {
-  const person = group(10.91, 0, 22.47, world);
+  const person = group(restockSpot.x, 0, restockSpot.z, world);
   person.name = "Sunny";
   person.rotation.y = -Math.PI / 2;
   const upper = group(0, 0.925, 0, person);
@@ -74,8 +75,8 @@ export function restocker({
     apron = material(0x144934, maps.cotton);
   const denim = material(0x50758a, maps.jeans),
     trim = material(0x85a4ae, maps.jeans);
-  const blonde = material(
-    0xffedc4,
+  const brunette = material(
+    0xf3dbbb,
     paint(256, 128, (c, w, h) => {
       for (let x = 0; x < w; x++) {
         const v =
@@ -83,7 +84,7 @@ export function restocker({
           0.19 * Math.sin(x * 1.35) +
           0.12 * Math.cos(x * 7) +
           0.12 * Math.sin(x * 0.31);
-        c.fillStyle = "hsl(39 66% " + (47 + 36 * v) + "%)";
+        c.fillStyle = "hsl(19 47% " + (15 + 18 * v) + "%)";
         c.fillRect(x, 0, 1, h);
       }
     }),
@@ -115,9 +116,9 @@ export function restocker({
     return mesh(garment(rows, wrinkle), m, 0, 0, 0, p);
   }
   // Bun, gathered crown, loose side locks and small gold hoops.
-  oval(0, 0.038, -0.064, 0.128, 0.179, 0.129, blonde, head);
-  oval(0, 0.146, -0.023, 0.124, 0.076, 0.129, blonde, head);
-  oval(0, -0.045, -0.089, 0.116, 0.099, 0.085, blonde, head);
+  oval(0, 0.038, -0.064, 0.128, 0.179, 0.129, brunette, head);
+  oval(0, 0.146, -0.023, 0.124, 0.076, 0.129, brunette, head);
+  oval(0, -0.045, -0.089, 0.116, 0.099, 0.085, brunette, head);
   oval(0, 0.196, -0.097, 0.079, 0.023, 0.069, apron, head).rotation.x = 0.74;
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4;
@@ -128,7 +129,7 @@ export function restocker({
       0.049,
       0.066,
       0.059,
-      blonde,
+      brunette,
       head,
     );
     bun.rotation.z = a * 0.7;
@@ -154,7 +155,7 @@ export function restocker({
           [0.012 * s, 0.216, -0.116],
         ],
         0.012,
-        blonde,
+        brunette,
       );
     }
     cord(
@@ -166,7 +167,7 @@ export function restocker({
         [s * 0.117, -0.038, 0.052],
       ],
       0.006,
-      blonde,
+      brunette,
     );
     cord(
       head,
@@ -177,7 +178,7 @@ export function restocker({
         [s * 0.112, -0.018, 0.068],
       ],
       0.0022,
-      thread,
+      brunette,
     );
     cord(
       head,
@@ -187,7 +188,7 @@ export function restocker({
         [s * 0.093, 0.218, -0.141],
       ],
       0.0036,
-      blonde,
+      brunette,
     );
   }
   batch(head);
@@ -196,7 +197,21 @@ export function restocker({
   const uv = profile.attributes.uv;
   for (let i = 0; i < uv.count; i++) {
     uv.setX(i, (uv.getX(i) * 2172 - 840) / 512);
+    const p = profile.attributes.position;
+    const y = p.getY(i),
+      x = p.getX(i),
+      z = p.getZ(i);
+    const cheek = Math.exp(
+      -(((Math.abs(x) - 0.06) / 0.04) ** 2 + ((y - 0.612) / 0.04) ** 2),
+    );
+    p.setXYZ(
+      i,
+      x * (1 + 0.036 * cheek),
+      y,
+      z + Math.max(0, Math.sign(z)) * 0.004 * cheek,
+    );
   }
+  profile.computeVertexNormals();
   const face = mesh(
     profile,
     new T.MeshStandardMaterial({ map: faceTexture, roughness: 0.77 }),
@@ -207,9 +222,22 @@ export function restocker({
   );
   const gaze = neck(face, head, new T.Vector3(0, 0.558, 0), 0.454, 0.515);
   // Same landmarks, independent eyelids. Never lip-sync Sofia's speech.
-  expressions(gaze, "Sofia");
-  const morph = gaze.userData.surface.morphTargetInfluences;
-  morph[2] = 0.34;
+  const pose = expressions(gaze, "Sunny");
+  // Anchor the bubble to the lips in head space. A short recoil ends
+  // each breath, timed to the glance away from the shelf.
+  const gum = mesh(
+    new T.SphereGeometry(1, 32, 20),
+    new T.MeshStandardMaterial({
+      color: 0xff9ec6,
+      roughness: 0.23,
+      emissive: 0x240c13,
+    }),
+    0,
+    0.017,
+    0.145,
+    gaze,
+  );
+  gum.castShadow = false;
 
   // Relaxed ivory tee, tailored bib, reinforced edges and utility pocket.
   form(
@@ -307,6 +335,34 @@ export function restocker({
     c.font = "italic bold 128px Georgia";
     c.fillText("Sunny", w / 2, h - 56);
   });
+  // Curve the team print around the back of the uniform so the employee
+  // is recognizable from the entrance while facing the shelves.
+  const backPrint = label(upper, 0, 0, 0, 0.252, 0.252, (c, w, h) => {
+    c.fillStyle = "#104934";
+    c.fillRect(0, 0, w, h);
+    c.textAlign = "center";
+    c.fillStyle = "#fff7df";
+    c.font = "bold 117px Georgia";
+    c.fillText("HOLY", w / 2, 179);
+    c.font = "bold 117px Georgia";
+    c.fillText("FOODS", w / 2, 277);
+    c.fillStyle = "#cdddab";
+    c.fillRect(51, 323, w - 102, 4);
+    c.font = "bold 46px sans-serif";
+    c.fillText("TEAM MEMBER", w / 2, 397);
+  });
+  const back = new T.PlaneGeometry(0.252, 0.272, 22, 18),
+    verts = back.attributes.position;
+  for (let i = 0; i < verts.count; i++) {
+    const dx = verts.getX(i),
+      y = verts.getY(i) + 0.217;
+    const r = 0.175 + 0.012 * Math.sin(6 * y);
+    const d = 0.139 + 0.023 * Math.sin(((y - 0.081) * Math.PI) / 0.272);
+    verts.setXYZ(i, -dx, y, -d * Math.sqrt(1 - (dx / r) ** 2));
+  }
+  back.computeVertexNormals();
+  backPrint.geometry.dispose();
+  backPrint.geometry = back;
   // Cuffed jeans, mismatched stance, canvas low tops and laces.
   for (const s of [-1, 1]) {
     const leg = group(0.107 * s, 0.867, -s * 0.048, person);
@@ -456,7 +512,7 @@ export function restocker({
     c.font = "bold 58px sans-serif";
     c.fillText("HF  /  07", 28, 75);
     c.font = "bold 38px sans-serif";
-    c.fillText("WELLNESS   ↑↑", 28, 142);
+    c.fillText("SNACKS   ↑↑", 28, 142);
     for (let i = 0; i < 69; i++) c.fillRect(29 + i * 6, 181, 1 + (i % 4), 73);
   }).rotation.y = Math.PI / 2;
   batch(carton);
@@ -465,10 +521,10 @@ export function restocker({
   // facing on delivery. Never move a selectable instance or claim its ID.
   const facings = stock.units.filter(
     (u) =>
-      u.name === "Hand soap" &&
+      u.name === restockSpot.product &&
       u.side === 1 &&
       Math.abs(u.home.y - 1.16) < 0.02 &&
-      Math.abs(u.home.z - 22.55) < 0.2,
+      Math.abs(u.home.z - restockSpot.z - 0.08) < 0.2,
   );
   const parcel = facings[0]?.model.clone() ?? new T.Group();
   person.add(parcel);
@@ -512,8 +568,10 @@ export function restocker({
   const smooth = T.MathUtils.smoothstep;
   let previous = -1,
     facing,
-    blink = 2.3;
-  function update(time, view) {
+    lastUpdate = 0, warning = 0;
+  function update(time, view, talking = false) {
+    warning = time < lastUpdate ? 0 : T.MathUtils.damp(warning, talking ? 1 : 0, 12, time - lastUpdate);
+    lastUpdate = time;
     const t = time % 5;
     if (t < previous || previous === -1) {
       facing = facings.find((f) => !f.away && stock.selected() !== f.id);
@@ -525,7 +583,13 @@ export function restocker({
     const push = smooth(t, 1.43, 2.38);
     const pull = smooth(t, 2.72, 3.8);
     const extend = push * (1 - pull);
-    const glance = smooth(t, 3.14, 4.14) * (1 - smooth(t, 4.24, 5));
+    const glance = Math.max(warning, smooth(t, 3.14, 4.14) * (1 - smooth(t, 4.24, 5)));
+    const breath = (1 - warning) * smooth(t, 3.08, 4.14) * (1 - smooth(t, 4.45, 4.55));
+    const radius = 0.065 * breath;
+    gum.visible = radius > 0.004;
+    gum.position.set(0.004, 0.017 + 0.009 * breath, 0.139 + radius * 0.86);
+    gum.scale.set(radius * 1.04, radius, radius * 1.03);
+    pose(performance.now(), 0.34 * (1 - breath) * (1 - warning), 0.15 * breath, warning);
     const look = Math.atan2(
       view.z - person.position.z,
       person.position.x - view.x,
@@ -534,12 +598,7 @@ export function restocker({
     upper.rotation.x = 0.12 + 0.09 * extend;
     gaze.rotation.y =
       0.14 + 0.26 * extend + glance * T.MathUtils.clamp(look, -1.23, 1.23);
-    gaze.rotation.x = 0.49 - 0.36 * lift + 0.36 * pull - 0.52 * glance;
-    if (time < 0.1) blink = 2.3;
-    if (time > blink + 0.22) blink = time + 2.7 + Math.random() * 2.2;
-    morph[0] =
-      smooth(time, blink, blink + 0.076) *
-      (1 - smooth(time, blink + 0.1, blink + 0.199));
+    gaze.rotation.x = T.MathUtils.lerp(0.49 - 0.36 * lift + 0.36 * pull - 0.52 * glance, -0.035, warning);
     const x =
       0.036 +
       ((facing ? facing.home.z - person.position.z : 0.18) - 0.036) * extend;

@@ -1,6 +1,30 @@
 import * as T from "three";
-import { bounds, walls } from "./market-data.js";
+import { counters } from "./market-data.js";
 import { clear } from "./paths.js";
+
+// A camera-facing number stays readable even when its arrow points back.
+// Use the same colours and type on the shopping list.
+export const routeColors = ["#d7ff51", "#92eadc", "#ffca85"];
+function numberMap(index) {
+  // The headless path tests evaluate transforms without a DOM.
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 96;
+  const c = canvas.getContext("2d");
+  c.fillStyle = routeColors[index];
+  c.beginPath();
+  c.arc(48, 48, 42, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = c.fillStyle = "#102820";
+  c.lineWidth = 7;
+  c.stroke();
+  c.font = "900 64px DM, sans-serif";
+  c.textAlign = "center";
+  c.fillText(String(index + 1), 48, 70);
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+}
 
 // Bake the luminous stroke, soft spill and dark contact edge once. The narrow
 // dark edge keeps a translucent yellow-green mark readable on pale terrazzo.
@@ -38,83 +62,29 @@ function chevron() {
   return map;
 }
 
-function fits(x, z, r) {
-  return (
-    x >= bounds[0] + r &&
-    z >= bounds[1] + r &&
-    x <= bounds[2] - r &&
-    z <= bounds[3] - r &&
-    !walls.some(
-      ([l, t, h, b]) => x > l - r && x < h + r && z > t - r && z < b + r,
-    )
-  );
+// Paint a fixed approach mark for each section. The mark points at the
+// display even if the player turns around. Never reveal a hidden variant.
+export function floorMark(route) {
+  const item = route.item;
+  if (!item) return { point: route.path.at(-1), angle: Math.PI };
+  const station = counters[item.station];
+  if (item.hint) return { point: station.at(0, 1.48), angle: station.angle };
+  // Separate closely spaced facings into staggered rows. Their addresses are
+  // independent of distance rank, player pose and other items on the list.
+  const dense = station.width / station.products.length < 0.6;
+  const u = dense ? ((item.i % 3) - 1) * 0.6 : item.u;
+  const d = dense ? 1.44 + Math.floor(item.i / 3) * 0.6 : 1.48;
+  return { point: station.at(u, d), angle: station.angle };
 }
 
-function available(here, x, z, size, markers, index) {
-  if (!fits(x, z, size * 0.36)) return false;
-  for (let j = 0; j < index; j++) {
-    const other = markers[j];
-    if (!other.visible) continue;
-    const pos = other.position;
-    if (Math.hypot(pos.x - x, pos.z - z) < (size + other.scale.x) * 0.39)
-      return false;
-  }
-  return clear(here, [x, z]);
-}
-
-// Search the floor in perspective columns. When several routes share a corner
-// they keep separate lanes. If a column ends at a shelf, try its neighbours
-// before accepting a shorter sightline (visible when looking down).
-function place(here, yaw, depth, preferred, markers, index, blend) {
-  const sin = Math.sin(yaw),
-    cos = Math.cos(yaw);
-  const marker = markers[index];
-  let best = Infinity,
-    bestX,
-    bestZ,
-    bestSize;
-  for (const shift of [
-    0, -0.16, 0.16, -0.32, 0.32, -0.48, 0.48, -0.64, 0.64, -0.8, 0.8,
-  ]) {
-    const lane = preferred + shift;
-    if (Math.abs(lane) > 0.58 || Math.abs(shift) >= best) continue;
-    for (let d = depth; d > 0.65; d -= 0.23) {
-      const cost = Math.abs(shift) + 0.16 * (depth - d) + Math.max(0, 3.54 - d);
-      if (cost >= best) break;
-      const x = here[0] + d * (lane * cos - sin),
-        z = here[1] - d * (lane * sin + cos);
-      const size = Math.min(0.76, d * 0.19) * (1 - 0.065 * index);
-      if (!available(here, x, z, size, markers, index)) continue;
-      bestX = x;
-      bestZ = z;
-      bestSize = size;
-      best = cost;
-      break;
-    }
-  }
-  if (!Number.isFinite(best)) return false;
-  const prev = marker.position;
-  // Ease small changes in preferred lane, but snap past an obstruction or warp.
-  if (marker.visible && Math.hypot(bestX - prev.x, bestZ - prev.z) < 1.2) {
-    const x = T.MathUtils.lerp(prev.x, bestX, blend),
-      z = T.MathUtils.lerp(prev.z, bestZ, blend);
-    if (available(here, x, z, bestSize, markers, index)) {
-      bestX = x;
-      bestZ = z;
-    }
-  }
-  marker.position.set(bestX, 0.017, bestZ);
-  marker.scale.setScalar(bestSize);
-  return true;
-}
-
+export const cueRange = 7;
 export function makeGroundCues(world) {
   const group = new T.Group();
   group.name = "Floor directions";
   world.add(group);
   const geometry = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const map = chevron();
-  const markers = Array.from({ length: 3 }, () => {
+  const markers = Array.from({ length: 3 }, (_, index) => {
     const marker = new T.Mesh(
       geometry,
       new T.MeshBasicMaterial({
@@ -125,35 +95,56 @@ export function makeGroundCues(world) {
         toneMapped: false,
       }),
     );
+    const badge = new T.Sprite(
+      new T.SpriteMaterial({
+        map: numberMap(index),
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    badge.scale.setScalar(0.218);
+    badge.position.y = 0.274;
+    marker.add(badge);
     marker.visible = false;
     group.add(marker);
     return marker;
   });
-  let previous = -Infinity;
-  function update(pos, yaw, paths, now) {
-    const blend = 1 - Math.exp(-Math.max(0, now - previous) / 48);
-    previous = now;
+  const screen = new T.Vector3();
+  function update(pos, yaw, paths, now, camera) {
     const here = [pos.x, pos.z];
-    const depth = (4.58 * pos.y) / 1.602;
     markers.forEach((marker, i) => {
       const route = paths?.[i];
-      if (!Number.isFinite(route?.distance) || !route.path.length) {
-        marker.visible = false;
-        return;
-      }
-      // Use the first reachable bend rather than the vector to the destination.
-      // Radar and simulation clocks differ, so a corner can just have been passed.
-      const next =
-        route.path.find((p) => Math.hypot(p[0] - pos.x, p[1] - pos.z) > 0.08) ??
-        route.path.at(-1);
-      const angle = Math.atan2(pos.x - next[0], pos.z - next[1]);
-      const lateral = Math.sin(yaw - angle) * 0.29;
-      marker.visible = place(here, yaw, depth, lateral, markers, i, blend);
-      if (!marker.visible) return;
+      marker.visible = false;
+      if (!(route?.distance < cueRange) || !route.path.length) return;
+      const { point, angle } = floorMark(route);
+      if (!clear(here, point)) return;
+      marker.position.set(point[0], 0.017, point[1]);
+      marker.scale.setScalar(0.78);
       marker.rotation.y = angle;
-      const near = 1 / (1 + route.distance * 0.16);
-      const pulse = 0.025 * Math.sin(now * 0.0034 - i * 0.64);
-      marker.material.opacity = 0.68 + 0.25 * near - 0.088 * i + pulse;
+      // Routes refresh less often than animation frames. Use the live distance
+      // to the mark itself so even a sprint produces a continuous fade.
+      const distance = Math.hypot(pos.x - point[0], pos.z - point[1]);
+      let fade = 1 - T.MathUtils.smoothstep(distance, 2.85, cueRange);
+      if (camera) {
+        // Fade at the viewport edge without sliding marks back into view.
+        screen.copy(marker.position).applyMatrix4(camera.matrixWorldInverse);
+        if (screen.z >= -0.05) return;
+        const radius = (0.28 * camera.projectionMatrix.elements[5]) / -screen.z;
+        screen.applyMatrix4(camera.projectionMatrix);
+        const edge = Math.max(
+          Math.abs(screen.x) + radius / camera.aspect,
+          Math.abs(screen.y) + radius,
+        );
+        fade *= 1 - T.MathUtils.smoothstep(edge, 0.83, 1);
+      }
+      if (fade < 0.012) return;
+      marker.visible = true;
+      marker.material.opacity = (1 - 0.07 * i) * fade;
+      const badge = marker.children[0];
+      badge.visible = !!route.item;
+      badge.material.opacity = fade;
     });
   }
   return { group, update };

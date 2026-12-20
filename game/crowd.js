@@ -101,7 +101,8 @@ function walk(a, dt, player, others, open, dir) {
     if (
       !open(p.x + u * probe, p.z + v * probe) ||
       !open(p.x + u * stride, p.z + v * stride) ||
-      blocker(p, u * probe, v * probe, others, 0.94)
+      // Two swinging baskets each sweep up to 53 cm while passing.
+      blocker(p, u * probe, v * probe, others, 1.06)
     )
       continue;
     if (angle < 0) a.side *= -1;

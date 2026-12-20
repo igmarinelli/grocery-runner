@@ -54,7 +54,7 @@ export async function makeOpening(renderer, ui, dress) {
     }
     cam.updateProjectionMatrix();
   }
-  let arrival = 0;
+  let arrival = 0, poseIndex=0;
   function animate(now) {
     const t = now * 0.001,
       elapsed = arrival ? (now - arrival) * 0.001 : 0;
@@ -65,7 +65,10 @@ export async function makeOpening(renderer, ui, dress) {
         : T.MathUtils.smootherstep(elapsed, 0.06, 0.77)
       : 0;
     const ping = arrival ? Math.sin(Math.min(1, elapsed / 0.51) * Math.PI) : 0;
-    root.rotation.y = -0.12;
+    // A quick double take, a tilted read, or the original glance.
+    const nod = poseIndex===1 && elapsed<1.6 ? Math.sin(Math.max(0,elapsed-.48)*11)*Math.sin(Math.max(0,elapsed-.48)*2.8)*q : 0;
+    const tilt = poseIndex===2 ? read*q : 0;
+    root.rotation.y = -0.12 + tilt*.08;
     body.rotation.z = 0.017 * q * Math.sin(t * 1.52);
     body.rotation.x = 0.021 + q * 0.009 * Math.cos(t * 2.7);
     head.rotation.y = 0.095 + read * 0.33 + 0.045 * q * Math.sin(t * 0.88);
@@ -80,6 +83,11 @@ export async function makeOpening(renderer, ui, dress) {
     grip.rotation.x = q * 0.028 * Math.sin(t * 1.82);
     basket.rotation.z = q * 0.041 * Math.sin(t * 1.82 + 0.6);
     basket.rotation.y = 0.26 + q * 0.037 * Math.cos(t * 1.42);
+    head.rotation.x+=nod*.108;
+    head.rotation.z-=tilt*.19;
+    arm.rotation.z+=tilt*.054;
+    body.rotation.z+=nod*.018;
+    basket.rotation.z+=nod*.046;
     pose(now,read*.67);
     glow.intensity = 0.024 * read + 0.028 * ping;
     renderer.clear();
@@ -88,7 +96,8 @@ export async function makeOpening(renderer, ui, dress) {
   return {
     mount,
     animate,
-    receive() {
+    receive(index=0) {
+      poseIndex=index;
       arrival = performance.now();
     },
   };

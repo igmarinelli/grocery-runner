@@ -1,3 +1,4 @@
+import {remainingSeconds} from "../game/clock.js";
 import { randomNickname, validateNickname } from "../game/nickname.js";
 import { practiceRows } from "../game/rivals.js";
 import { goods, makeList, review } from "../game/market-data.js";
@@ -160,6 +161,7 @@ export default {
     ).first();
     if (!attempt) return bad();
     const ms = now - attempt.started;
+    const minutes=b.extraMinutes ?? 0;
     const find = (name) => goods.find((p) => p.name === name);
     if (
       !Array.isArray(b.items) ||
@@ -168,11 +170,14 @@ export default {
       typeof b.bag !== "boolean" ||
       typeof b.open !== "boolean" ||
       typeof b.beerOpen !== "boolean" ||
+      !Number.isSafeInteger(b.wetCrossings ?? 0) ||
+      (b.wetCrossings ?? 0) < 0 || (b.wetCrossings ?? 0) > 3600 ||
       !Array.isArray(b.asks) ||
       b.asks.length > 3 ||
       new Set(b.asks).size !== b.asks.length ||
       ms < 8000 ||
-      ms > 3600000
+      !Number.isInteger(minutes) || minutes<0 || minutes>2 ||
+      !remainingSeconds(ms/1000,minutes)
     )
       return bad();
     const wanted = JSON.parse(attempt.wanted).map(find);

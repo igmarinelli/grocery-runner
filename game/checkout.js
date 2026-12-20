@@ -1,5 +1,27 @@
 import * as T from "three";
 
+// Only a new run may reassign the cashier. The live position belongs to the
+// staff model, collision system and caption anchor for the entire shift.
+export function checkoutShift(lanes, position, setSigns, random = Math.random) {
+  let openLane;
+  return {
+    get openLane() { return openLane; },
+    start() {
+      const choices = lanes.filter((lane) => lane !== openLane);
+      openLane = choices[Math.floor(random() * choices.length)] ?? lanes[0];
+      position.set(openLane.x + 0.23, 0, openLane.z + 0.74);
+      setSigns(openLane);
+    },
+  };
+}
+
+export function approachLane(lanes, pos, forwardZ) {
+  return lanes.find((lane) =>
+    Math.abs(pos.x - lane.x) < 1.56 && pos.z > lane.z - 2.46 &&
+    pos.z < lane.z && forwardZ > 0.42
+  );
+}
+
 // The local positive Z side faces the customer. Each lane shares its printed
 // surfaces so the main scene can batch the four fixtures by material.
 export function checkout({
@@ -20,7 +42,7 @@ export function checkout({
 }) {
   const rubber = 0x182122;
   const ivory = 0xf6eedc;
-  const lit = new T.MeshBasicMaterial({ color: 0x85ffb4 });
+  const switches = [];
   const glass = new T.MeshStandardMaterial({
     color: 0x122127,
     metalness: 0.26,
@@ -80,6 +102,12 @@ export function checkout({
     },
     true,
   );
+  const closed = print(512, 288, (c, w, h) => {
+    c.fillStyle = "#36201c";
+    c.fillRect(0, 0, w, h);
+    text(c, 256, 97, "CLOSED", "bold 92px sans-serif", "#ffb99b");
+    text(c, 256, 201, "Please use the green lane", "bold 33px sans-serif");
+  }, true);
   const terminal = print(
     192,
     148,
@@ -188,30 +216,33 @@ export function checkout({
         box(x, y + 0.083, 0.317, 0.018, 0.17, 0.13, steel, g);
     }
   }
-  function laneLight(g, number) {
+  function laneLight(g, number, lit) {
     const post = group(0.915, 0, -0.503, g);
     cyl(0, 1.61, 0, 0.026, 1.52, brushed, post);
     cyl(0, 0.964, 0, 0.05, 0.09, steel, post);
     box(0, 2.533, 0, 0.612, 0.709, 0.182, green, post, 0.041);
-    const sign = print(
+    const signMap = (open) => print(
       384,
       448,
       (c, w, h) => {
-        c.fillStyle = "#0d4436";
+        c.fillStyle = open ? "#0d4436" : "#392c2b";
         c.fillRect(0, 0, w, h);
         text(c, 192, 60, "C H E C K O U T", "bold 33px sans-serif", "#fbdc9a");
         text(c, 192, 234, "0" + number, "900 247px sans-serif");
-        text(c, 192, 389, "●   OPEN", "bold 34px sans-serif", "#99edbe");
+        text(c, 192, 389, open ? "●  OPEN" : "CLOSED", "bold 53px sans-serif", open ? "#99edbe" : "#ffad94");
       },
       true,
     );
+    const sign = signMap(false);
+    const on = signMap(true).map, off = sign.map;
     for (const dir of [-1, 1])
       face(post, 0, 2.533, 0.092 * dir, 0.58, 0.67, sign).rotation.y =
         dir < 0 ? Math.PI : 0;
     box(0, 2.889, 0, 0.556, 0.033, 0.152, lit, post, 0.01);
     box(0, 2.158, 0, 0.521, 0.026, 0.153, metal, post);
+    return (open) => { sign.map = open ? on : off; };
   }
-  function station(g) {
+  function station(g, lit, customer) {
     // Dual-sided cashier display, scanner/scales and independent card reader.
     const pos = group(0.435, 0.952, -0.505, g);
     pos.rotation.y = -0.19;
@@ -220,7 +251,7 @@ export function checkout({
     const monitor = group(0, 0.31, 0, pos);
     monitor.rotation.x = -0.096;
     box(0, 0, 0, 0.432, 0.282, 0.064, rubber, monitor, 0.018);
-    face(monitor, 0, 0, 0.033, 0.393, 0.229, screen);
+    face(monitor, 0, 0, 0.033, 0.393, 0.229, customer);
     face(monitor, 0, 0, -0.033, 0.4, 0.25, register).rotation.y = Math.PI;
     box(0, -0.128, 0.033, 0.03, 0.004, 0.003, lit, monitor);
     box(-0.205, 0.963, -0.113, 0.544, 0.036, 0.591, brushed, g, 0.014);
@@ -316,7 +347,18 @@ export function checkout({
     box(0.018, 0.014, -1.068, 1.55, 0.022, 0.907, rubber, g);
     rack(g, number);
     bagging(g);
-    station(g);
-    laneLight(g, number);
+    // The static geometry is merged by material. Keep a material per bay
+    // and swap maps only on reset, never rebuild the store to change a light.
+    const lit = new T.MeshBasicMaterial({ color: 0xc76853 });
+    const customer = closed.clone();
+    station(g, lit, customer);
+    const setLight = laneLight(g, number, lit);
+    switches.push((lane) => {
+      const open = lane.number === number;
+      lit.color.setHex(open ? 0x85ffb4 : 0xc76853);
+      customer.map = open ? screen.map : closed.map;
+      setLight(open);
+    });
   }
+  return (lane) => switches.forEach((set) => set(lane));
 }

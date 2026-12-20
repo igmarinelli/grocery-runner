@@ -1,3 +1,6 @@
+import pantry from "./assets/Pantry.png";
+import sundries from "./assets/Sundries.png";
+import brandArt from "./assets/Brands.png";
 import { houseLabel } from "./house-label.js";
 import milk from "./assets/Dairy.png";
 import * as T from "three";
@@ -6,6 +9,8 @@ import { counters } from "./market-data.js";
 export async function packageArt(paint) {
   const photo = await new T.ImageLoader().loadAsync(art);
   const dairy = await new T.ImageLoader().loadAsync(milk);
+  const [brands,...sheets]=await Promise.all([brandArt,pantry,sundries].map(src=>new T.ImageLoader().loadAsync(src)));
+  const branded=["Lager","Pale ale","Pilsner","Tomato soup","Chicken soup","Penne"];
   const products = counters.slice(5).flatMap((s) => s.products);
   const packs = new Map();
   const brand = [
@@ -34,8 +39,14 @@ export async function packageArt(paint) {
     if (packs.has(p)) return packs.get(p);
     const i = products.indexOf(p),
       theme = i < 0 ? p.i % 3 : i % 4;
-    const map = paint(384, 480, (c, w, h) => {
-      if(p.station>=16)return houseLabel(c,p,w,h);
+    const id=branded.indexOf(p.name);
+    const map = paint(384, id>=0?576:480, (c, w, h) => {
+      if(id>=0){
+        const W=brands.width/3,H=brands.height/2;
+        c.drawImage(brands,(id%3)*W+2,Math.floor(id/3)*H+2,W-4,H-4,0,0,w,h);
+        return;
+      }
+      if(p.station>=16)return houseLabel(c,p,w,h,sheets);
       const bg = "#" + p.color,
         cream = "#fff4db",
         ink = ["#123827", "#4e2417", "#141f3b", "#851d22"][theme];

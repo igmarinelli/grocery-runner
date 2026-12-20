@@ -1,3 +1,4 @@
+import {timeLabel} from "./clock.js";
 import { makeMarket } from "./market-scene.js";
 import { errand } from "./errand.js";
 import { makeAudio } from "./audio.js";
@@ -139,6 +140,11 @@ async function run() {
         ui.hud.hidden=true;
         renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,-1,0),3.17)];
       },
+      get bonuses() { return displays.bonuses.locations; },
+      get wet() {
+        return { station: displays.wet.station?.id, center: displays.wet.center, crossings: market.wetCrossings };
+      },
+      get openLane() { return displays.staff.openLane; },
       get shoppers() {
         return displays.shoppers.people.map((p) => ({
           xyz: p.person.position.toArray(),
@@ -218,10 +224,11 @@ async function run() {
   function draw() {
     renderer.clear();
     const view = market
-      ? displays.staff.frame(camera, mode, performance.now(), market.lane)
+      ? displays.staff.frame(camera, mode, performance.now())
       : camera;
     if (__AUDIT__ && aerial){renderer.render(world,aerial);return;}
     renderer.render(world, view);
+    if(market) displays.shoppers.captions?.frame(view,mode,performance.now());
     if (mode !== "lobby" && mode !== "end" && view === camera) {
       renderer.clearDepth();
       renderer.render(overlay, hands);
@@ -253,11 +260,14 @@ async function run() {
       ui.nickname.blur();
     }
     fx?.ping();
-    opening.receive();
+    opening.receive(market?.request.pose);
     ui.course.hidden=true;
     ui.incoming.hidden=false;
     ui.start.querySelector("span").textContent="Start run";
-    if(market)setTimeout(()=>fx?.speak(8,"Babe, don’t forget anything. I’m very hungry!",1),340);
+    if(market){
+      const {voice,text}=market.request;
+      setTimeout(()=>fx?.speak(voice,text,1),340);
+    }
     setTimeout(()=>ui.start.disabled=false,660);
   }
   let releasedForBasket=false,unlockedLook=false;
@@ -314,6 +324,7 @@ async function run() {
     keys.clear();
     ui.hud.hidden = true;
     ui.dialog.hidden = false;
+    ui.context.dataset.tag = tag;
     ui.context.textContent = tag;
     ui.heading.textContent = title;
     ui.desc.textContent = desc;
@@ -541,6 +552,8 @@ async function run() {
     const free = (x, z) => x < 3.033 || z < 1.93 || z > 5.09;
     if (market) {
       displays.shoppers.move(pos,dx,dz,market.free,displays.staff.positions);
+      if(displays.bonuses.update(dt,px,pz,pos.x,pos.z)) market.collectMinute();
+      if(displays.wet.step(px,pz,pos.x,pos.z,sprint && !crouch && (s!==0 || f!==0))) market.wetWarning();
     } else {
       if (free(pos.x + dx, pos.z)) pos.x = clamp(pos.x + dx, -3.56, 3.54);
       if (free(pos.x, pos.z + dz)) pos.z = clamp(pos.z + dz, 0.837, 5.067);
@@ -671,12 +684,20 @@ async function run() {
           { duration: 125, easing: "ease-out" },
         );
     }
-    clock.textContent = format((now - start) / 1000);
+    const real = Math.max(0,(now-start)/1000);
+    clock.textContent = market ? timeLabel(market.timeLeft(real)) : format(real);
   }
   function frame(now) {
     if (mode === "lobby") opening.animate(now);
     if (mode === "unpacking") displays.kitchen.frame(now);
-    if (mode === "phone" && market) ui.context.textContent="Run   "+format((now-start)/1000);
+    if (market && ["play","meat","phone","pay","pause"].includes(mode)) {
+      const remaining = market.timeLeft((now-start)/1000);
+      if (!remaining) market.expire();
+      else if (mode !== "play") {
+        const tag = mode === "phone" ? "" : ui.context.dataset.tag + " · ";
+        ui.context.textContent = tag + timeLabel(remaining) + " left";
+      }
+    }
     if (market && (mode === "meat" || mode === "pay")) draw();
     if (mode === "play") {
       tick(Math.max(0, Math.min(0.06, (now - last) / 1000)), now);

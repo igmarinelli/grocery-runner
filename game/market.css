@@ -368,3 +368,9 @@
 .market #title .records{font:800 13px DM;letter-spacing:.04em}
 
 .market #prompt.aboveCues {bottom:34%}
+@media (max-height: 710px) {
+  .market #finish {padding-block: 8px}
+  .market #summary {padding-block: 10px}
+  .market #summary a {margin-top: 6px}
+  .market #receipt {max-height: 21vh}
+}

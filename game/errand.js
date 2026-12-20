@@ -256,7 +256,7 @@ export function errand({
         r.wrong[0][1].name +
         "!”"
       : r.missed.length
-        ? "“Where’s the " + label(r.missed[0]) + "?”"
+        ? "“You forgot the " + label(r.missed[0]).toLowerCase() + "!”"
         : r.impulse.length
           ? "“I didn’t ask for " + r.impulse[0].name + "!”"
           : "“You remembered the " +

@@ -64,7 +64,7 @@ export function kitchen({renderer,world,mesh,group,box,cyl,shade,paint,metal,lum
   const pool=Array.from({length:16},()=>({
     pivot:group(0,0,0,set),shadow:shade(0,.002,0,.32,.28,set)
   }));
-  let startTime, duration, objects=[], done, audio, quiet;
+  let startTime, elapsed, duration, objects=[], done, audio, quiet;
   function start(contents,reveal,reuse,fx,onDone) {
     quiet=matchMedia("(prefers-reduced-motion: reduce)").matches;
     bags.forEach((g,i)=>g.visible=Number(reuse)===i);
@@ -100,6 +100,7 @@ export function kitchen({renderer,world,mesh,group,box,cyl,shade,paint,metal,lum
     duration=quiet?.86:objects.at(-1).at+1.29;
     done=onDone;
     startTime=performance.now();
+    elapsed=0;
     hud.hidden=false;
     label.textContent="Unpacking…";
     audio=fx;
@@ -114,7 +115,11 @@ export function kitchen({renderer,world,mesh,group,box,cyl,shade,paint,metal,lum
     finish();
   }
   function frame(now){
-    const t=(now-startTime)*.001;
+    // A slow first frame (shader compilation or tab resume) should never
+    // skip the entire unpacking shot. Payment already stopped the race.
+    elapsed+=Math.max(0,Math.min(.125,(now-startTime)*.001));
+    startTime=now;
+    const t=elapsed;
     if(t>=duration) return skip();
     camera.aspect=innerWidth/innerHeight;
     const zoom=Math.max(1,1.48/camera.aspect)*(quiet?1:1.065-.085*t/duration);

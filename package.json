@@ -17,6 +17,8 @@
     "marketcheck": "node game/build.mjs --market --audit && node game/market-check.mjs",
     "walk": "node game/build.mjs --market --audit && node game/walk.mjs",
     "site": "node game/build.mjs --market --site",
+    "production": "node game/build.mjs --market --site --production",
+    "deploy": "npm test && npm run production && wrangler deploy --config wrangler.production.jsonc",
     "database": "wrangler d1 execute grocery-runner-scores --local --file api/schema.sql",
     "dev": "npm run site && npm run database && wrangler dev --local"
   },

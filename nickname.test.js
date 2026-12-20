@@ -42,6 +42,15 @@ test("players can rename without losing records or claiming another player's nam
   const db = new sqlite.DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec(readFileSync(new URL("./api/schema.sql", import.meta.url), "utf8"));
+  db.exec("UPDATE rivals SET ms=440000 WHERE nickname='SlowKiwi'");
+  const schema = readFileSync(new URL("./api/schema.sql", import.meta.url), "utf8");
+  db.exec(schema);
+  const seeded = () => db.prepare("SELECT * FROM rivals ORDER BY size, slot").all();
+  const targets = seeded();
+  assert.equal(targets.length, 25);
+  assert.ok(targets.every(t => t.ms > 0 && t.ms < 420000));
+  db.exec(schema);
+  assert.deepEqual(seeded(), targets);
   const DB = {
     prepare(sql) {
       const stmt = db.prepare(sql);
@@ -200,7 +209,7 @@ test("players can rename without losing records or claiming another player's nam
   );
   const { rows, rivals } = await ranked.json();
   assert.equal(rows[0].total, 1);
-  assert.ok(rivals.length >= 3);
+  assert.equal(rivals.length, 5);
   assert.equal(new Set(rivals.map(r=>r.nickname)).size, rivals.length);
   assert.ok(rivals.every(r=>r.rival && r.ms<420000 && !r.place));
   assert.ok(rivals.every((r,i)=>!i || r.points<=rivals[i-1].points));

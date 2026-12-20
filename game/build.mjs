@@ -2,7 +2,7 @@ import { metadata } from "./preview.js";
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
-import { readFileSync as file, mkdirSync, writeFileSync } from "node:fs";
+import { readFileSync as file, mkdirSync, writeFileSync, mkdtempSync, renameSync, readdirSync, statSync } from "node:fs";
 const market = process.argv.includes("--market");
 const audit = process.argv.includes("--audit");
 const speech = Array.from({ length: 54 }, (_, i) => {
@@ -13,7 +13,15 @@ const speech = Array.from({ length: 54 }, (_, i) => {
 });
 const message = "game/voices/message.mp3";
 const hosted = process.argv.includes("--site");
-const webDir = audit ? "dist/site-test" : "dist/site";
+const production = process.argv.includes("--production");
+const destination = "dist/production";
+if (production) {
+  if (!hosted || !market || audit) throw Error("Production requires a non-audit market site");
+  if (speech.some(clip => !clip) || !existsSync(message) || !statSync(message).size)
+    throw Error("Missing private audio for production. Restore the 54 voice clips and message.mp3.");
+  mkdirSync("dist", { recursive: true });
+}
+const webDir = production ? mkdtempSync("dist/release-") : audit ? "dist/site-test" : "dist/site";
 const output = (
   await build({
     entryPoints: ["game/run.js"],
@@ -86,7 +94,7 @@ if (market) {
   }
   template = template
     .replace("Grocery Runner · The bakery", "Grocery Runner · Holy Foods")
-    .replace("<!-- SHARE -->", "<!-- preview -->"+metadata(process.env.SITE_URL)+"<!-- end preview -->")
+    .replace("<!-- SHARE -->", "<!-- preview -->"+metadata(production ? "https://groceryrunner.igma.app" : process.env.SITE_URL)+"<!-- end preview -->")
     .replace("<!-- MOBILE -->", file("game/launch.html", "utf8"))
     .replace("<!-- PROFILE -->", file("game/driver.html", "utf8"))
     .replace(
@@ -145,3 +153,18 @@ writeFileSync(
         : "dist/Bakery-run.html",
   result,
 );
+
+// Publish a complete, isolated tree. Local previews may retain cached builds.
+if (production) {
+  const assets = readdirSync(webDir + "/assets");
+  if (assets.filter(name => name.endsWith(".js")).length !== 1 ||
+      !result.includes("/assets/" + bundle) || !assets.includes("score-card.bin"))
+    throw Error("Incomplete production release");
+  for (const asset of assets) {
+    const {size} = statSync(webDir + "/assets/" + asset);
+    if (!size || size > 25 * 1024 * 1024) throw Error("Invalid static asset size for " + asset);
+  }
+  if (existsSync(destination)) renameSync(destination, webDir + "-previous");
+  renameSync(webDir, destination);
+  console.log("Production ready with", assets.length, "assets including", bundle);
+}

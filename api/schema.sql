@@ -16,9 +16,14 @@ CREATE TABLE IF NOT EXISTS rivals (
   PRIMARY KEY(size,slot)
 );
 WITH sizes(n) AS (VALUES(8),(9),(10),(11),(12)),
-slots(i,name,pace) AS (VALUES (1,'RocketPear',13),(2,'SalsaSam',19),(3,'BeanThere',31),(4,'LoafCoach',44),(5,'SlowKiwi',62))
+slots(i,name,pace) AS (VALUES (1,'RocketPear',13),(2,'SalsaSam',19),(3,'BeanThere',31),(4,'LoafCoach',44),(5,'SlowKiwi',50))
 INSERT OR IGNORE INTO rivals(size,slot,nickname,ms)
-SELECT n,i,name,round((31+n*4.9)*pace*100) + abs(random()%3900) FROM sizes CROSS JOIN slots;
+SELECT n,i,name,min(410000, round((31+n*4.9)*pace*100)) + abs(random()%3900) FROM sizes CROSS JOIN slots;
+
+-- Repair only impossible legacy practice times. Reruns preserve all valid times.
+UPDATE rivals
+SET ms=min(410000, round((31+size*4.9)*5000)) + abs(random()%3900)
+WHERE slot=5 AND nickname='SlowKiwi' AND ms>=420000;
 
 -- A challenge is a snapshot of the winner's public name at payment.
 -- Never put the player cookie, shopping list or a failed attempt on a card.

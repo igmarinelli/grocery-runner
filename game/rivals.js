@@ -13,6 +13,6 @@ export function practiceRows(size, targets){
 }
 export function localRivals(n) {
   return ["RocketPear","SalsaSam","BeanThere","LoafCoach","SlowKiwi"].map((nickname,i)=>({
-    nickname,ms:Math.round((31+n*4.9)*[1.3,1.9,3.1,4.4,6.2][i]*1000+Math.random()*3900)
+    nickname,ms:Math.round(Math.min(410000,(31+n*4.9)*[1.3,1.9,3.1,4.4,5][i]*1000)+Math.random()*3900)
   }));
 }

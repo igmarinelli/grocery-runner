@@ -265,6 +265,9 @@ body:has(#hud[hidden]):not(:has(#dialog.conversation:not([hidden]))) #chatter {
   padding-top: 14px;
 }
 #rankings nav button {
+  /* Switch label contrast and selection together, even on a slow frame. */
+  transition: none;
+  translate: none;
   font: 700 12px DM;
   text-transform: none;
   padding: 8px 4px;

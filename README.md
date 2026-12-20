@@ -24,9 +24,17 @@ Run `npm run dev` to build the hosted version, initialize local D1 and start Wra
 
 The server checks the issued list, counts each run once and calculates the time and score. This is a casual board. Basket contents and penalty events come from the client. A determined client could falsify them. See [the plan](docs/plan.md) for additional validation. There is no live multiplayer service. The original socket experiments are historical and excluded from the game build.
 
-For a new Cloudflare account deployment, sign in with Wrangler, create a D1 database named `grocery-runner-scores` and replace the local database ID in the deployment config. Run `npx wrangler d1 execute grocery-runner-scores --remote --file api/schema.sql`, then `npm run site` and `npx wrangler deploy`. The shipped config uses a development ID. An authenticated deployment is required for public access.
+## Deploy to Cloudflare
 
-For a local two-browser integration check, initialize local D1 and run `node game/build.mjs --market --site --audit`. Serve that directory with `npx wrangler dev --local --assets dist/site-test --port 8798` and run `MARKET_URL=http://127.0.0.1:8798 node game/walk.mjs`. The audit includes camera controls for testing. Production assets always go in `dist/site`.
+[Play Grocery Runner](https://groceryrunner.igma.app/) on desktop. The production Worker serves the game and score API, with `grocery-runner-scores` bound as D1. The default `wrangler.jsonc` continues to use a local development ID.
+
+For the maintainer, use `npm run deploy` from the authorized release machine. This runs the tests, builds a fresh `dist/production` directory and publishes using `wrangler.production.jsonc`. Production requires the 54 private character clips and notification sound in `game/voices`. They stay outside Git. A public checkout can still run the game with synthesized speech using `npm run site`. Keep automated production builds disconnected until a private asset source is configured.
+
+For schema changes, inspect `api/schema.sql` and apply it with `npx wrangler d1 execute grocery-runner-scores -c wrangler.production.jsonc --remote --file api/schema.sql` before deploying dependent code. Verify the home page, the social thumbnail and `/api/board?size=global` over HTTPS. Practice rivals have five times each across list lengths and stay separate from player ranks.
+
+For forks, create your own D1 database and use your own Worker name, domain, database binding and sharing origin. Supply your own audio or build with the synthesized fallback into a clean directory.
+
+For a local two-browser integration check, initialize local D1 and run `node game/build.mjs --market --site --audit`. Serve that directory with `npx wrangler dev --local --assets dist/site-test --port 8798` and run `MARKET_URL=http://127.0.0.1:8798 node game/walk.mjs`. The audit includes camera controls for testing. Keep the audit build out of production.
 
 ## Play the bakery
 

@@ -581,3 +581,13 @@ body:has(#dialog.conversation:not([hidden])) #playerReply { left: 25% }
   [data-screen="phone"] .thread { max-height: min(27vh, max(80px, 100dvh - 465px)) }
   .market #dialog[data-screen="phone"] button.ask { padding-block: 9px }
 }
+.market #messageText kbd {
+  display:inline-block;
+  background:#154430;
+  border:0;
+  box-shadow:0 2px 0 #092719;
+  color:#e4ff80;
+  padding:1px 6px;
+  margin:0 2px 2px;
+  vertical-align:1px;
+}

@@ -91,7 +91,7 @@ export function errand({
   let routes=[],pressure=makePressure();
   ui.phoneTip.insertAdjacentHTML("beforeend", '<kbd>T</kbd><span>Tips</span>');
   const tipKey = ui.phoneTip.lastElementChild;
-  let tip = null;
+  let tip = null, tipReminded = false;
   let prompts=makeRunPrompts();
   let wetCrossings=0, extraMinutes=0, fastPick=false, elapsed=0;
   const timeLeft = seconds => remainingSeconds(seconds,extraMinutes);
@@ -260,6 +260,7 @@ export function errand({
     hand = hover = focus = station = null;
     asked.clear();
     tip = null;
+    tipReminded = false;
     points.clear();
     down = open = beerOpen = beerTexted = false;
     pressure=makePressure();nextReminder=0;delete ui.clock.dataset.pace;
@@ -278,18 +279,23 @@ export function errand({
     list = makeList(history,Math.random,resultScreen.size);
     brief();
   }
-  function notify(text, clerkPhoto) {
-    ui.message.querySelector("small").textContent = clerkPhoto ? "Sunny · Holy Foods" : "Wife";
+  function notify(text, clerkPhoto, reminder = false) {
+    ui.message.querySelector("small").textContent = reminder ? "Pro tip" : clerkPhoto ? "Sunny · Holy Foods" : "Wife";
     ui.message.querySelector(".clerkPhoto")?.remove();
     ui.message.querySelector("i").hidden = !!clerkPhoto;
     if (clerkPhoto) ui.message.prepend(clerkPhoto.cloneNode());
 
     ui.messageText.textContent = text;
+    if (reminder) {
+      const shortcut = document.createElement("kbd");
+      shortcut.textContent = "T";
+      ui.messageText.append(shortcut, " to ask Sunny from Holy Foods where to find one item. A tip costs 25 points.");
+    }
     ui.message.hidden = false;
     ui.message.animate([{opacity:0,translate:"-50% -18px"},{opacity:1,translate:"-50% 0"}],{duration:225});
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => (ui.message.hidden = true), clerkPhoto ? 6800 : 3550);
-    fx()?.ping();
+    if (!reminder) fx()?.ping();
   }
   const questions={
     Cheese:"Which cheese did you want?",
@@ -317,11 +323,15 @@ export function errand({
     };
     return {thread, bubble};
   }
-  function tips() {
+  function clerkPortrait() {
     const photo = document.createElement("img");
     photo.className = "clerkPhoto";
     photo.src = displays.shoppers.worker.contactPhoto(renderer);
     photo.alt = "";
+    return photo;
+  }
+  function tips() {
+    const photo = clerkPortrait();
     const {bubble} = openThread("Sunny · Holy Foods", photo, "T");
     if (tip) {
       bubble("Where can I find " + label(tip).toLowerCase() + "?", "sent");
@@ -716,6 +726,13 @@ export function errand({
     else delete ui.clock.dataset.pace;
     if(pace.breath && !fx()?.speaking && ui.message.hidden)fx()?.exhale();
     if(pace.tick)fx()?.ticking(pace.stage,pace.beat);
+    // Use the live countdown, including extensions. A covered HUD defers
+    // the reminder until shopping resumes, without interrupting a reply.
+    if (!tipReminded && !tip && shopping && remaining.length &&
+        timeLeft(seconds) <= 150 && ui.message.hidden) {
+      tipReminded = true;
+      notify("Press ", clerkPortrait(), true);
+    }
     if(shopping && pace.remind && seconds>=nextReminder && ui.message.hidden){
       notify(nextReminder===0?"Babe, how’s the list coming along?":"Baby, why are you taking so long? I’m starving.");
       nextReminder=seconds+55;

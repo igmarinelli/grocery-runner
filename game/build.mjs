@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { metadata } from "./preview.js";
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -15,24 +14,12 @@ const speech = Array.from({ length: 54 }, (_, i) => {
 const message = "game/voices/message.mp3";
 const hosted = process.argv.includes("--site");
 const webDir = audit ? "dist/site-test" : "dist/site";
-const skate = Array.from({length: 5}, (_, i) => {
-  const path = "game/voices/skate-" + i + ".mp3";
-  if (!market || !existsSync(path)) return null;
-  const bytes = file(path);
-  if (!hosted) return "data:audio/mpeg;base64," + bytes.toString("base64");
-  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-  const url = "/assets/skate-" + hash + ".mp3";
-  mkdirSync(webDir + "/assets", {recursive: true});
-  writeFileSync(webDir + url, bytes);
-  return url;
-});
 const output = (
   await build({
     entryPoints: ["game/run.js"],
     bundle: true,
     define: {
       __MESSAGE__: JSON.stringify(market && existsSync(message) ? file(message,"base64") : null),
-      __SKATE__: JSON.stringify(skate),
       __SPEECH__: JSON.stringify(speech),
       __MARKET__: String(market),
       __AUDIT__: String(audit),

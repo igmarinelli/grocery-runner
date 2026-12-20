@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { chooseTrack, lounge, roomMix, gameOverClip } from "./lounge.js";
+import { lounge, roomMix, gameOverClip } from "./lounge.js";
 import { murmur } from "./murmur.js";
 
 // Numerical harness only, never creates a browser or opens an audio device.
@@ -27,24 +27,6 @@ function levels(data, gain = 1) {
   };
 }
 const tempos = [120, 100, 110, 130, 140];
-test("every first song is reachable, new runs draw uniformly from the others", () => {
-  const all = tempos.map((_, i) => i);
-  for (const previous of [undefined, null, -1, 25, ...all]) {
-    const expected = all.filter((i) => i !== previous);
-    const draws = expected.map((_, i) =>
-      chooseTrack(previous, () => (i + 0.5) / expected.length),
-    );
-    assert.deepEqual(draws, expected);
-    assert.equal(
-      chooseTrack(previous, () => 0),
-      expected[0],
-    );
-    assert.equal(
-      chooseTrack(previous, () => 1 - Number.EPSILON),
-      expected.at(-1),
-    );
-  }
-});
 for (const [index, tempo] of tempos.entries())
   test(`${tempo} BPM — both arrangements loop in sync with dialogue headroom and quiet chatter`, async (t) => {
     let yields = 0;
@@ -55,7 +37,7 @@ for (const [index, tempo] of tempos.entries())
     );
     assert(yields >= 20, "music synthesis should yield between small batches");
     assert.equal(tempo, bpm);
-    assert(title.length > 0);
+    assert.equal(title, ["Green Lights", "Porch Light", "Sidewalk", "High Five", "Cherry Soda"][index]);
 
     assert.equal(music.length, suspense.length);
     assert.equal(music.length / music.sampleRate, 96);
@@ -100,8 +82,13 @@ for (const [index, tempo] of tempos.entries())
       music.getChannelData(0),
       music.getChannelData(1),
       suspense.getChannelData(0),
-    ])
+    ]) {
       assert(Math.abs(x.at(-1) - x[0]) < 0.003);
+      // Measure a full bar so a syncopated rest isn't mistaken for a fade.
+      const bar = Math.round(music.sampleRate * 240 / tempo);
+      const end = levels(x.subarray(-bar)).rmsDb;
+      assert(end > levels(x).rmsDb - 3, "no fade before the loop boundary");
+    }
     assert(levels(sting).peak < 0.17 && levels(sting).peak > 0.05);
     t.diagnostic(
       JSON.stringify({

@@ -294,8 +294,10 @@ export function errand({
     ui.message.hidden = false;
     ui.message.animate([{opacity:0,translate:"-50% -18px"},{opacity:1,translate:"-50% 0"}],{duration:225});
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => (ui.message.hidden = true), clerkPhoto ? 6800 : 3550);
-    if (!reminder) fx()?.ping();
+    noticeTimer = setTimeout(() => (ui.message.hidden = true), reminder ? 6800 : clerkPhoto ? 13600 : 3550);
+    if (reminder) return;
+    if (clerkPhoto) fx()?.sunnyTip();
+    else fx()?.ping();
   }
   const questions={
     Cheese:"Which cheese did you want?",
@@ -408,6 +410,7 @@ export function errand({
     if (!timeLeft(seconds)) return expire();
     const penalties={asks:questionsSent,tip:tip?.family,open,beerOpen,bag,wetCrossings,extraMinutes};
     const r = review(list, contents(), seconds, penalties);
+    fx()?.finishMusic(r);
     const {paid, home} = settlement(r);
     points.stage(paid, 4);
     const pending = board.finish(r, seconds, contents(), penalties);
@@ -859,9 +862,8 @@ export function errand({
     facingSunny = !down && canAskSunny(pos, displays.shoppers.worker.person.position, yaw, pitch);
     ui.prompt.classList.toggle("sunny", facingSunny);
     if (facingSunny) {
-      const shortcut = tip ? "Read Sunny’s tip" : "Ask Sunny";
       const other = hand && prompt ? " · " + prompt : "";
-      return "<kbd>T</kbd> " + shortcut + other;
+      return "<kbd>T</kbd> Ask for tips" + other;
     }
     return prompt;
   }

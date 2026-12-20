@@ -154,6 +154,12 @@ test("store sounds require active play; dialogue ducks them and blur stops all s
     2,
   );
   const [normal, suspense] = buses.slice(-2);
+  const beforeTip = sources.length;
+  fx.sunnyTip();
+  const taps = sources.slice(beforeTip);
+  assert.equal(taps.length, 4);
+  assert.ok(taps.every(s => !s.buffer), "no phone recording on a tip");
+  assert.ok(Math.abs(taps[2].stopAt - taps[0].stopAt - 0.125) < 1e-6);
   const beforeStep = sources.length;
   fx.step(1);
   fx.step(1);
@@ -225,6 +231,7 @@ test("store sounds require active play; dialogue ducks them and blur stops all s
   next();
   fx.toggle();
   const whileMuted = sources.length;
+  fx.sunnyTip();
   fx.minutePickup();
   assert.equal(sources.length, whileMuted);
   assert.equal(timers.size, 0);

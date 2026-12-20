@@ -457,12 +457,6 @@ const catalog = [
     drive: [0, 3, 6],
   },
 ];
-export function chooseTrack(previous, random = Math.random) {
-  const count = catalog.length;
-  const skip = Number.isInteger(previous) && previous >= 0 && previous < count;
-  const chosen = Math.floor(random() * (count - (skip ? 1 : 0)));
-  return skip && chosen >= previous ? chosen + 1 : chosen;
-}
 const tau = Math.PI * 2;
 function instrument(kind, midi) {
   const hz = 440 * 2 ** ((midi - 69) / 12);

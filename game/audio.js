@@ -1,6 +1,6 @@
-import { skateTrack, tempoControl } from "./skate.js";
+import { playlist } from "./playlist.js";
 import { footfall } from "./footsteps.js";
-import { chooseTrack, gameOverClip, lounge, roomMix } from "./lounge.js";
+import { gameOverClip, lounge, roomMix } from "./lounge.js";
 import { pickReply, replies } from "./replies.js";
 import { murmur } from "./murmur.js";
 import { speechMotion } from "./expression.js";
@@ -294,6 +294,15 @@ export function makeAudio(ctx) {
   function minutePickup() {
     if (inside && audible()) oneShot(bonus ??= minuteChime(ctx));
   }
+  // A pair of wooden taps for in-person directions. A short inharmonic
+  // overtone gives each hit a hollow attack, unlike the ringing phone.
+  function sunnyTip() {
+    if (!inside || !audible()) return;
+    for (const [pitch, delay] of [[523.25, 0], [392, 0.125]]) {
+      tone(pitch * 1.035, pitch, 0.26, 0.068, delay);
+      tone(pitch * 2.71, pitch * 2.65, 0.075, 0.014, delay);
+    }
+  }
   async function ping() {
     if (!audible()) return;
     if (notification) {
@@ -316,11 +325,6 @@ export function makeAudio(ctx) {
   }
   let beds, room, track, offset = 0, urgent = false;
   function crossfade(r){
-    if (r?.tempo) {
-      r.tempo.set(urgent, ctx.currentTime);
-      r.normal.gain.setTargetAtTime(urgent ? roomMix.suspense : roomMix.music, ctx.currentTime, roomMix.transition);
-      return;
-    }
     r?.normal?.gain.setTargetAtTime(urgent ? 0 : roomMix.music, ctx.currentTime, roomMix.transition);
     r?.suspense?.gain.setTargetAtTime(urgent ? roomMix.suspense : 0, ctx.currentTime, roomMix.transition);
   }
@@ -336,13 +340,10 @@ export function makeAudio(ctx) {
     : globalThis.requestAnimationFrame
       ? () => new Promise(requestAnimationFrame)
       : undefined;
-  const lastSong = "grocery-runner:music";
+  const musicOrder = playlist();
   let song;
-  try { song = JSON.parse(localStorage.getItem(lastSong)); } catch {}
   async function music(r) {
-    const url = typeof __SKATE__ !== "undefined" && __SKATE__[song];
-    const fallback = () => lounge(ctx, pause, song);
-    track ??= url ? skateTrack(ctx, url).catch(fallback) : fallback();
+    track ??= lounge(ctx, pause, song);
     const score = await track;
     if (room !== r || !audible() || !inside) return;
     r.musicStarted = ctx.currentTime;
@@ -354,7 +355,6 @@ export function makeAudio(ctx) {
       source.connect(gain);
       gain.connect(r.bus);
       gain.gain.value=0;
-      if (score.recorded) r.tempo = tempoControl(source, r.musicStarted, offset, urgent);
       source.start(r.musicStarted,offset);
       r.sources.push(source);
       return gain;
@@ -368,9 +368,7 @@ export function makeAudio(ctx) {
       if (!room) return;
       clearTimeout(room.timer);
       if (room.period) {
-        const played = room.tempo?.elapsed(ctx.currentTime) ??
-          (offset + ctx.currentTime - room.musicStarted);
-        offset = played % room.period;
+        offset = (offset + ctx.currentTime - room.musicStarted) % room.period;
       }
       room.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.028);
       for (const source of room.sources) source.stop(ctx.currentTime + 0.145);
@@ -473,6 +471,7 @@ export function makeAudio(ctx) {
     drop,
     step,
     ping,
+    sunnyTip,
     gameOver,
     minutePickup,
     ticking,
@@ -482,11 +481,11 @@ export function makeAudio(ctx) {
       volume();
       return muted;
     },
+    finishMusic: musicOrder.finish,
     inside(value) {
       if (!value) {stopSpeech();tense(false);}
       if (value && !inside) {
-        song = chooseTrack(song);
-        try { localStorage.setItem(lastSong, JSON.stringify(song)); } catch {}
+        song = musicOrder.start();
         track = null;
         offset = 0;
         previousStep = -Infinity;

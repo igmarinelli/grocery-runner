@@ -10,7 +10,9 @@
     "bench": "node src/bench.js",
     "frames": "node frames.mjs",
     "room": "node room-check.mjs",
-    "review": "npm run build && node review-check.mjs"
+    "review": "npm run build && node review-check.mjs",
+    "play": "node game/build.mjs",
+    "playcheck": "npm run play && node game/check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",

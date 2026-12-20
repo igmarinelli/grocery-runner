@@ -62,6 +62,12 @@ export function scoreboard(ui, format, read, save) {
       (hosted ? "Public" : "This browser") +
       "  /  " +
       (display ? display + " items" : "Best per player");
+    if (hosted && !display) {
+      const count = rows[0]?.total ?? rows.length;
+      table.querySelector("small").textContent =
+        "Global  /  " + count + (count === 1 ? " ranked player" : " ranked players") +
+        "  /  Personal bests";
+    }
     const host = table.querySelector(".scores");
     host.replaceChildren();
 

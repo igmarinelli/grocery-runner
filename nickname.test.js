@@ -151,6 +151,7 @@ test("players can rename without losing records or claiming another player's nam
   assert.ok(win.ms >= 310000);
   assert.equal(win.points, attempt.items.length * 25 + win.bonus - 25);
   assert.equal(win.global.place, 1);
+  assert.equal(win.global.total, 1);
   assert.equal(win.challenge, "/challenge/" + attempt.id);
   const env = {
     DB,
@@ -195,7 +196,12 @@ test("players can rename without losing records or claiming another player's nam
     }),
     env,
   );
-  const rows = (await ranked.json()).rows;
+  const { rows, rivals } = await ranked.json();
+  assert.equal(rows[0].total, 1);
+  assert.ok(rivals.length >= 3);
+  assert.equal(new Set(rivals.map(r=>r.nickname)).size, rivals.length);
+  assert.ok(rivals.every(r=>r.rival && r.ms<420000 && !r.place));
+  assert.ok(rivals.every((r,i)=>!i || r.points<=rivals[i-1].points));
   assert.equal(rows.length, 1);
   assert.equal(rows[0].mine, 1);
   assert.equal(rows[0].nickname, "NewAlias");

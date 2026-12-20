@@ -66,7 +66,8 @@ export function results(ui, board) {
           "+" + data.bonus;
       ui.rank.disabled = false;
       ui.rank.textContent = data?.global
-        ? "Global rank #" + data.global.place + "   ↗"
+        ? "Global rank #" + data.global.place +
+          (data.global.total ? " of " + data.global.total : "") + "   ↗"
         : "Local scores   ↗";
       ui.rank.onclick = () => board.show(data?.global ? 0 : size);
       const url = data?.challenge

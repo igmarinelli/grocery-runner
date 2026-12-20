@@ -32,10 +32,11 @@ export default {
           ROW_NUMBER() OVER(PARTITION BY player ORDER BY points DESC,ms,finished,id) AS choice
         FROM attempts WHERE points IS NOT NULL
       ), ranked AS (
-        SELECT *,ROW_NUMBER() OVER(ORDER BY points DESC,ms,finished,player) AS place
+        SELECT *,COUNT(*) OVER() AS total,
+          ROW_NUMBER() OVER(ORDER BY points DESC,ms,finished,player) AS place
         FROM runs WHERE choice=1
       )
-      SELECT nickname,points,ms,size,place,player=? AS mine
+      SELECT nickname,points,ms,size,place,total,player=? AS mine
       FROM ranked JOIN players ON player=players.id
       WHERE place<=20 OR player=? ORDER BY place`,
           token ?? "",
@@ -51,8 +52,25 @@ export default {
       ).results;
     const path = u.pathname;
     if (path === "/api/board" && req.method === "GET") {
-      if (u.searchParams.get("size") === "global")
-        return reply({ rows: await globalBoard() });
+      if (u.searchParams.get("size") === "global") {
+        const rows = await globalBoard();
+        // Keep computer targets separate from player ranks. Mirror the
+        // global rule of one best performance per name across list sizes.
+        const best = new Map();
+        if (rows.length < 5) {
+          const targets = await db("SELECT nickname, ms, size FROM rivals").all();
+          for (const target of targets.results) {
+            const [rival] = practiceRows(target.size, [target]);
+            if (!rival) continue;
+            const prev = best.get(rival.nickname);
+            if (!prev || rival.points > prev.points ||
+              (rival.points === prev.points && rival.ms < prev.ms))
+              best.set(rival.nickname, rival);
+          }
+        }
+        const rivals = [...best.values()].sort((a,b) => b.points - a.points || a.ms - b.ms);
+        return reply({ rows, rivals });
+      }
       const size = Number(u.searchParams.get("size"));
       if (!Number.isInteger(size) || size < 8 || size > 12) return bad();
       const rows = await board(size);

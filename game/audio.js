@@ -92,7 +92,7 @@ export function makeAudio(ctx) {
     const player = replies.has(i);
     const offscreen = player || i === 8 || (i >= 36 && i <= 40);
     const actor = i === 9 || (i >= 41 && i <= 45) ? 6 : i === 10 || i === 11 ? 7 : i;
-    const cue = voice = offscreen ? {start(){},end(){},stop(){}} : speechMotion(actor,text);
+    const cue = voice = offscreen ? {start(){},end(){},stop(){}} : speechMotion(actor,text,i,()=>clip?.currentTime);
     let started = false;
     const start = () => {
       if (voice !== cue || !audible()) return;

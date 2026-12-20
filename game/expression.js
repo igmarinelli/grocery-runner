@@ -1,4 +1,5 @@
 import { shadeNape } from "./neck.js";
+import { butcherShape, butcherMouth } from "./butcher-speech.js";
 import * as T from "three";
 
 // Landmarks in the local coordinates of each sculpt (metres). Keep the
@@ -15,13 +16,13 @@ const faces={
 };
 const smooth=T.MathUtils.smoothstep;
 let talking;
-export function speechMotion(index,text){
-  const cue={name:index===46?"Sunny":index>=12&&index<=35?"Wife":["Frank","Sofia","Max"][Math.floor(index/2)]??(index===6?"Leon":"Joy"),
+export function speechMotion(index,text,clipId,clock){
+  const cue={clipId,clock,name:index===46?"Sunny":index>=12&&index<=35?"Wife":["Frank","Sofia","Max"][Math.floor(index/2)]??(index===6?"Leon":"Joy"),
     start:performance.now(),length:Math.max(1200,text.length*66),laugh:index<12 && Math.random()<.24};
   talking=cue;
   return {
     start(){if(talking===cue){cue.start=performance.now();cue.playing=true;}},
-    end(){if(talking===cue){cue.length=performance.now()-cue.start;cue.playing=false;}},
+    end(){if(talking===cue){cue.length=performance.now()-cue.start;cue.playing=false;cue.clock=null;}},
     stop(){if(talking===cue)talking=null;}
   };
 }
@@ -58,6 +59,7 @@ export function expressions(bone,name) {
   const gap={value:0};
   const m=mesh.material=mesh.material.clone();
   m.customProgramCacheKey=()=>"expression-"+name+"-nape";
+  const lips=grin?butcherMouth(m):null;
   if(!grin){
     // Shade the inside of the parted lips in bind space. Their outline
     // follows the same smile curve as the jaw, even when looking sideways.
@@ -91,8 +93,12 @@ export function expressions(bone,name) {
       mesh.morphTargetInfluences.splice(0,3,lid,lip,cheek);
       gap.value=lip;return cheek;
     }
-    const opening=Math.max(syllable,laugh,cue ? 0 : silentOpening);
+    const shape=grin&&cue?.playing?butcherShape(cue.clipId,cue.clock?.()):null;
+    const voice=grin&&!cue?.playing?0:syllable;
+    if(lips)lips(shape,voice);
+    const opening=Math.max(shape?.[0]??voice,laugh,cue ? 0 : silentOpening);
     previous+=.52*(opening-previous);
+    if(grin&&opening===0&&previous<.001)previous=0;
     gap.value=previous;
     mesh.morphTargetInfluences[0]=Math.max(closure,laugh*.46);
     mesh.morphTargetInfluences[1]=previous;

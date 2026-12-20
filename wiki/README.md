@@ -56,3 +56,7 @@ Verify the real floor plan, tune scoring against measured runs, check performanc
 ## Trailer production
 
 Keep the 45-second film in the game’s 3D world. Open with the Blender runner receiving his wife’s text. Push through his eye into a first-person race, hesitate over the apples, cut to Leon and Joy, pay at the last second and let the kitchen reveal the mistake. No narrator. Time the dialogue and the logo sting against the final picture. Verify the dimensions of actual captured frames before encoding. Keep camera controls, licensed audio, render files and personal references outside the public source tree.
+
+For Leon, keep the lifted corners of his original smile and use the recorded playback clock to coordinate jaw movement, lip closure and rounding. The staff atlas contains the teeth. Moving only the jaw leaves a fixed grin. Realign the six clips if the lines change. Review the approach, conversation, handoff and return to idle in a silent browser.
+
+For the trailer, favor clear, quick product shots. Time the points and sound to the instant each item lands. Keep the 140 BPM cut separate from the in-game playlist. Check the first rendered frame of each new character shot as well as the cut itself.

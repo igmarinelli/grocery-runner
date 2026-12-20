@@ -38,7 +38,7 @@ export function directionsFor(item) {
       ? "Regular yogurt is between cheddar and Greek yogurt."
       : "Greek yogurt is between regular yogurt and butter.");
   if (s.kind === "chiller")
-    return "Open fridge by the windows beside produce. " + chiller[item.name];
+    return "Look for " + s.name + " above the open fridge by the windows beside produce. " + chiller[item.name];
   if (s.kind === "box" || s.kind === "can") {
     const half = s.z > 18 ? "checkout" : "back";
     return "Aisle " + aisleNumber(s.x).toString().padStart(2, "0") +

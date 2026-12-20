@@ -140,7 +140,7 @@ export const counters = [
     ["Candles","Vanilla candle",799,"a57142"],["Candles","Cedar candle",899,"33504c"],["Candles","Rose candle",899,"973e54"]]],
   ["Seafood",-17.44,12,-Math.PI/2,2.4,"fish",[
     ["Salmon","Salmon",1099,"f18d54"],["Cod","Cod",949,"eedac1"],["Trout","Trout",799,"839698"]]],
-  ["Eggs, veggies & berries",21.64,21.5,-Math.PI/2,4.8,"chiller",[
+  ["Chilled",21.64,21.5,-Math.PI/2,4.8,"chiller",[
     ["Eggs","Eggs",449,"f3bb75"],
     ["Cut broccoli","Cut broccoli",349,"407339"],
     ["Cut cauliflower","Cut cauliflower",399,"f3edd2"],

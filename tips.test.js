@@ -16,7 +16,7 @@ test("the clerk can locate every list item without disclosing a hidden preferenc
     assert.ok(!message.includes(p.name));
   }
   const clue = name => directionsFor(goods.find(p => p.name === name));
-  assert.match(clue("Strawberries"), /cut cauliflower.*orange juice/);
+  assert.match(clue("Strawberries"), /Chilled.*cut cauliflower.*orange juice/);
   assert.match(clue("Greek yogurt"), /Dairy.*regular yogurt and butter/);
   assert.match(clue("Yogurt"), /Dairy.*cheddar and Greek yogurt/);
   assert.match(clue("Cut broccoli"), /produce.*eggs.*cauliflower/);

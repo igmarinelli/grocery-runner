@@ -322,12 +322,6 @@ for top in [True,False]:
                 y=lo+ht*v if top else hi-ht*v
                 return pt(x,y,oral(x,y)+d+4+.26*sin(pi*u)+.56*sin(pi*v))
             grid('Upper tooth' if top else 'Lower tooth',7,6,tooth,lambda u,v:tint([q*(.94+.037*sin(pi*u)**.5-.032*i) for q in [255,250,242]]),phonemes,flip=(sign<0)==top)
-def tongue(u,v,k):
-    x,a,b,d=lips(.34+.32*u,k)
-    h={'TH':.84,'L':.9,'AA':.27,'OH':.16}.get(k,0)
-    y=b-(b-a)*h*v*sin(u*pi)**.65
-    return pt(x,y,oral(x,y)+d+9)
-grid("Tongue",16,7,tongue,keys=phonemes,material=mat('Tongue','bb5559'),flip=True)
 # Center part. Each sweep has its own root, satin ridge and tip. Use the
 # reference hair palette to carry fine strand contrast across the locks.
 def interp(seq,t):

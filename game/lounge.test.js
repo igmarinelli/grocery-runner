@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { lounge, roomMix, gameOverClip } from "./lounge.js";
+import { chooseTrack, lounge, roomMix, gameOverClip } from "./lounge.js";
 import { murmur } from "./murmur.js";
 
 // Numerical harness only, never creates a browser or opens an audio device.
@@ -26,43 +26,99 @@ function levels(data, gain = 1) {
     peak: peak * gain,
   };
 }
-test("both arrangements loop in sync with dialogue headroom and quiet chatter", async (t) => {
-  const { music, suspense } = await lounge(ctx);
-  assert.equal(music.length, suspense.length);
-  assert.equal(music.length / music.sampleRate, 96);
-  let seed = 942;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const talk = [13, 17].map((n) => murmur(ctx, n, random).getChannelData(0));
-  const chatter = levels(talk[0], Math.max(...roomMix.voices) * 1.15);
-  const a = levels(music.getChannelData(0), roomMix.music);
-  const right = levels(music.getChannelData(1), roomMix.music);
-  const b = levels(suspense.getChannelData(0), roomMix.suspense);
-  const sting = gameOverClip(ctx).getChannelData(0);
-  for (const mix of [a, right, b]) {
-    assert(mix.rmsDb < -38.8 && mix.rmsDb > -40.5);
-    assert(mix.peak < 0.09);
-    assert(mix.rmsDb > chatter.rmsDb + 18);
-  }
-  assert(Math.abs(a.rmsDb - b.rmsDb) < 1);
-  for (const x of [
-    music.getChannelData(0),
-    music.getChannelData(1),
-    suspense.getChannelData(0),
-  ])
-    assert(Math.abs(x.at(-1) - x[0]) < 0.003);
-  assert(levels(sting).peak < 0.17 && levels(sting).peak > 0.05);
-  t.diagnostic(
-    JSON.stringify({
-      music: a,
-      right,
-      suspense: b,
-      oneConversationAtMaximumGain: chatter,
-    }),
-  );
-  if (process.env.LOUNGE_PREVIEW === "1") {
-    writePreview(music, suspense, talk, sting, random);
+const tempos = [120, 100, 110, 130, 140];
+test("every first song is reachable, new runs draw uniformly from the others", () => {
+  const all = tempos.map((_, i) => i);
+  for (const previous of [undefined, null, -1, 25, ...all]) {
+    const expected = all.filter((i) => i !== previous);
+    const draws = expected.map((_, i) =>
+      chooseTrack(previous, () => (i + 0.5) / expected.length),
+    );
+    assert.deepEqual(draws, expected);
+    assert.equal(
+      chooseTrack(previous, () => 0),
+      expected[0],
+    );
+    assert.equal(
+      chooseTrack(previous, () => 1 - Number.EPSILON),
+      expected.at(-1),
+    );
   }
 });
+for (const [index, tempo] of tempos.entries())
+  test(`${tempo} BPM — both arrangements loop in sync with dialogue headroom and quiet chatter`, async (t) => {
+    let yields = 0;
+    const { music, suspense, title, bpm } = await lounge(
+      ctx,
+      () => yields++,
+      index,
+    );
+    assert(yields >= 20, "music synthesis should yield between small batches");
+    assert.equal(tempo, bpm);
+    assert(title.length > 0);
+
+    assert.equal(music.length, suspense.length);
+    assert.equal(music.length / music.sampleRate, 96);
+    let seed = 942;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const talk = [13, 17].map((n) => murmur(ctx, n, random).getChannelData(0));
+    const chatter = levels(talk[0], Math.max(...roomMix.voices) * 1.15);
+    const a = levels(music.getChannelData(0), roomMix.music);
+    const right = levels(music.getChannelData(1), roomMix.music);
+    const b = levels(suspense.getChannelData(0), roomMix.suspense);
+    const sting = gameOverClip(ctx).getChannelData(0);
+    for (const mix of [a, right, b]) {
+      assert(mix.rmsDb < -38.8 && mix.rmsDb > -40.5);
+      assert(mix.peak < 0.09);
+      assert(mix.rmsDb > chatter.rmsDb + 18);
+    }
+    assert(Math.abs(a.rmsDb - b.rmsDb) < 1);
+    // Time bonuses can reverse the transition anywhere in the score.
+    // Check that the halfway mix never cancels out or spikes, and that
+    // the urgent layer actually differs from the regular arrangement.
+    const calm = music.getChannelData(0),
+      fast = suspense.getChannelData(0);
+    let dot = 0,
+      power = 0,
+      other = 0;
+    for (let i = 0; i < calm.length; i += music.sampleRate) {
+      let sum = 0;
+      for (let j = i; j < i + music.sampleRate; j++) {
+        const c = calm[j] * roomMix.music,
+          f = fast[j] * roomMix.suspense;
+        dot += c * f;
+        power += c * c;
+        other += f * f;
+        sum += ((c + f) * 0.5) ** 2;
+      }
+      const db = 10 * Math.log10(sum / music.sampleRate);
+      assert(db > -48 && db < -37);
+    }
+    assert(Math.abs(dot / Math.sqrt(power * other)) < 0.8);
+
+    for (const x of [
+      music.getChannelData(0),
+      music.getChannelData(1),
+      suspense.getChannelData(0),
+    ])
+      assert(Math.abs(x.at(-1) - x[0]) < 0.003);
+    assert(levels(sting).peak < 0.17 && levels(sting).peak > 0.05);
+    t.diagnostic(
+      JSON.stringify({
+        title,
+        music: a,
+        right,
+        suspense: b,
+        oneConversationAtMaximumGain: chatter,
+      }),
+    );
+    if (
+      process.env.LOUNGE_PREVIEW === "1" &&
+      Number(process.env.LOUNGE_TRACK ?? 0) === index
+    ) {
+      writePreview(music, suspense, talk, sting, random);
+    }
+  });
 
 // Optional offline preview. Both scores, crossfades and final sting use
 // the game samples. The mono crowd filters, HVAC and scanner are estimates

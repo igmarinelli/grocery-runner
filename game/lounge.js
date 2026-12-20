@@ -1,4 +1,4 @@
-// "Green Lights" — 48 bars of original guitar pop in D, 120 BPM.
+// Five original guitar-pop arrangements. More bars at higher tempos keep every loop at 96 seconds.
 // Render once in small chunks. Both arrangements run on the audio clock,
 // so the last-minute switch can land anywhere in the song.
 export const roomMix = {
@@ -10,9 +10,7 @@ export const roomMix = {
   scanner: 0.003,
   bag: 0.006,
 };
-const rate = 22050,
-  beat = 0.5,
-  bar = beat * 4;
+const rate = 22050;
 // Bass note followed by guitar strings in picking order.
 const chords = {
   D: [38, 50, 57, 62, 66],
@@ -205,6 +203,266 @@ const rhythm = [
     [6, 0.72, 0.62],
   ],
 ];
+// The other scores are written as four-bar phrases. Each digit plays that
+// major-scale degree for one eighth, "-" sustains it and "." is a rest.
+// The chord shapes are relative to D, shifted with each song's melody.
+const degrees = [null, 0, 2, 4, 5, 7, 9, 11, 12, 14];
+function phrase(symbols, line, style = "verse") {
+  const bars = line.split(" ");
+  return symbols.split(" ").map((symbol, i) => {
+    const notes = [];
+    const bar = bars[i];
+    for (let j = 0; j < bar.length; j++) {
+      if (bar[j] === "-" || bar[j] === ".") continue;
+      let end = j + 1;
+      while (bar[end] === "-") end++;
+      notes.push([j, 62 + degrees[bar[j]], (end - j) * 0.46]);
+    }
+    return { symbol, notes, style };
+  });
+}
+function score(order, sections) {
+  return [...order].flatMap((key) => sections[key]);
+}
+const catalog = [
+  {
+    title: "Green Lights",
+    bpm: 120,
+    transpose: 0,
+    extraKick: 3,
+    bars: form.map((symbol, i) => ({
+      symbol,
+      notes: melody[i],
+      style:
+        i >= 32 && i < 36
+          ? "break"
+          : (i >= 16 && i < 24) || i >= 40
+            ? "hook"
+            : "verse",
+    })),
+    patterns: rhythm,
+    kicks: [0, 4],
+    snare: [2, 6],
+    bass: [
+      [0, 0, 1.28],
+      [3, 12, 0.35],
+      [4, 0, 0.86],
+      [6, 12, 0.8],
+    ],
+    chase: [12, 19, 12, 24, 19, 12, 19, 24],
+    accents: [0, 3, 6],
+    drive: [0, 4],
+  },
+  {
+    // C major. Half-time backbeat, long open chords and fingerpicked answers.
+    title: "Porch Light",
+    bpm: 100,
+    transpose: -2,
+    gain: 1.04,
+    bars: score("ABCDABECDF", {
+      A: phrase("D Fsm G D", "3--.2-1- 5---..32 1--.4-6- 5---...."),
+      B: phrase("Em G Bm A", ".2-3-4-. 6--5.4-. 3-..1-3- 2----.12"),
+      C: phrase("G D A Bm", "6---5-4- 3-1-3.5. 7--5.2-. 3---..56", "hook"),
+      D: phrase("G D Em A", "8---6.4. 5--3.1-. 2-4-6-4- 5----...", "hook"),
+      E: phrase("Bm A G Em", "........ .5--7-5- 6---.... .2--4-6-", "break"),
+      F: phrase("G A D D", "4-.6-8-. 7-.5-2-. 3---2-1- ........", "break"),
+    }),
+    patterns: [
+      [
+        [0, 1.9, 1],
+        [4, 0.75, 0.73],
+        [6, 0.86, 0.61],
+      ],
+      [
+        [0, 1.34, 0.9],
+        [3, 0.57, 0.72],
+        [5, 1.27, 0.77],
+      ],
+      [
+        [0, 1.43, 1],
+        [3, 0.42, 0.67],
+        [4, 0.88, 0.92],
+        [6, 0.37, 0.71],
+        [7, 0.41, 0.69],
+      ],
+      [[0, 2.88, 0.8]],
+    ],
+    picks: [1, 3, 5, 7],
+    kicks: [0, 3, 6],
+    snare: [4],
+    bass: [
+      [0, 0, 1.81],
+      [4, 7, 0.82],
+      [6, 12, 0.62],
+    ],
+    chase: [12, 12, 19, 24, 12, 19, 24, 19],
+    accents: [1, 2, 5, 6],
+    drive: [0, 3, 4, 7],
+  },
+  {
+    // E-flat. Skipping offbeat upstrokes and a syncopated bass response.
+    title: "Sidewalk",
+    bpm: 110,
+    transpose: 1,
+    gain: 1.05,
+    urgentGain: 0.96,
+    bars: score("ABACDABEFCD", {
+      A: phrase("G A D Bm", ".4.6-.4. .5-2..75 .3.5-.3. 1---...."),
+      B: phrase("G A Fsm Bm", "..416-4. ..527-5. ..353-2. .1---..."),
+      C: phrase("D Bm G A", ".8-5.3.5 .6-3.1.3 .4-6.8.6 .7-5-...", "hook"),
+      D: phrase("D Bm G A", ".8-5.3.5 .6-3.1.3 .4.6.8-6 5--2-...", "hook"),
+      E: phrase("Em Em G A", "2--....4 6--....2 4--....6 5---....", "break"),
+      F: phrase("Bm Fsm G A", "13..6-3- 35..7-5- 46..8-6- 5-.5-.7."),
+    }),
+    patterns: [
+      [
+        [1, 0.28, 0.94],
+        [3, 0.38, 0.72],
+        [5, 0.32, 1],
+        [7, 0.34, 0.86],
+      ],
+      [
+        [1, 0.44, 0.89],
+        [3, 0.27, 0.87],
+        [4, 0.31, 0.72],
+        [5, 0.4, 0.97],
+        [7, 0.31, 0.76],
+      ],
+      [
+        [0, 0.31, 1],
+        [1, 0.37, 0.8],
+        [3, 0.34, 1],
+        [4, 0.39, 0.87],
+        [5, 0.37, 0.9],
+        [7, 0.42, 1],
+      ],
+      [
+        [1, 0.37, 0.91],
+        [5, 0.4, 0.89],
+      ],
+    ],
+    kicks: [0, 3, 5],
+    snare: [2, 6],
+    bass: [
+      [0, 0, 0.6],
+      [2, 7, 0.31],
+      [3, 12, 0.66],
+      [5, 0, 0.65],
+      [7, 7, 0.34],
+    ],
+    chase: [24, 12, 19, 12, 24, 19, 12, 19],
+    accents: [0, 2, 3, 5, 7],
+    drive: [0, 3, 5, 6],
+  },
+  {
+    // E major. Short stop-time riffs, power chords and a four-on-the-floor lift.
+    title: "High Five",
+    bpm: 130,
+    transpose: 2,
+    floorKick: true,
+    bars: score("ABCDABEFGCDCD", {
+      A: phrase("Bm G D D", "33..16-. 44..16-. 55..13-. ....5-3-"),
+      B: phrase("Bm G A A", "66..31-. 44..61-. 25..27-. ....2-5-"),
+      C: phrase("G A D Bm", "6-6.48-- 7-7.52-- 3-5-8--5 6---.531", "hook"),
+      D: phrase("G A D D", "6-6.48-- 7-7.52-- 3-5-8--5 8---....", "hook"),
+      E: phrase("G A Bm Bm", "1--..... 2--..... 3--..... ..13.6-.", "break"),
+      F: phrase("G A Bm D", "4--..... 5--..... 6--..3-. 5--..3-.", "break"),
+      G: phrase("Em Fsm G A", "2-2-4-4- 3-3-5-5- 4-4-6-6- 5-5-7-7-"),
+    }),
+    patterns: [
+      [
+        [0, 0.37, 1],
+        [1, 0.4, 0.87],
+        [4, 0.47, 0.86],
+        [5, 0.67, 0.95],
+      ],
+      [
+        [0, 0.4, 0.98],
+        [1, 0.42, 0.86],
+        [4, 0.78, 0.99],
+        [7, 0.36, 0.78],
+      ],
+      [
+        [0, 0.9, 1],
+        [2, 0.89, 0.82],
+        [4, 0.51, 1],
+        [5, 0.75, 0.75],
+        [7, 0.38, 0.81],
+      ],
+      [[0, 1.31, 1]],
+    ],
+    kicks: [0, 1, 4, 5],
+    snare: [2, 6],
+    bass: [
+      [0, 0, 0.38],
+      [1, 0, 0.65],
+      [4, 0, 0.41],
+      [5, 7, 0.68],
+    ],
+    chase: [12, 19, 24, 19, 12, 19, 24, 31],
+    accents: [0, 1, 4, 5],
+    drive: [0, 2, 4, 6],
+  },
+  {
+    // F major. A fast, rolling 3+3+2 groove with a low answering line.
+    title: "Cherry Soda",
+    bpm: 140,
+    transpose: 3,
+    gain: 0.9,
+    bars: score("ABCDBAEFCDGHCD", {
+      A: phrase("D G A G", "5-33-21- 4-66-54- 2-55-72- 4--6--1-"),
+      B: phrase("D G Em A", "1-33-55- 4-66-88- 6-44-22- 5---..32"),
+      C: phrase("Bm D G D", "6--3--6- 8--5--3- 4--6--8- 5-3-1-35", "hook"),
+      D: phrase("Em Bm G A", "4--2--4- 6--3--1- 4--6--8- 7-5-2-57", "hook"),
+      E: phrase("G D A Bm", "4..1..4. 3..1..3. 2..5..2. 1..3..6.", "break"),
+      F: phrase("G D A A", "..64..41 ..53..31 ..52..27 5----..."),
+      G: phrase("Em Bm Em Bm", "2---.... .3--1-.. 4---.... .6--3-..", "break"),
+      H: phrase("G G A A", "1--4--6- 8--6--4- 2--5--7- 5--2--5-"),
+    }),
+    patterns: [
+      [
+        [0, 1.21, 0.97],
+        [3, 1.26, 0.95],
+        [6, 0.89, 0.93],
+      ],
+      [
+        [0, 0.68, 1],
+        [2, 0.35, 0.68],
+        [3, 1.26, 0.9],
+        [6, 0.75, 1],
+      ],
+      [
+        [0, 0.84, 1],
+        [2, 0.37, 0.71],
+        [3, 0.82, 1],
+        [5, 0.34, 0.68],
+        [6, 0.88, 1],
+      ],
+      [
+        [0, 0.76, 1],
+        [3, 0.82, 0.78],
+        [6, 0.74, 0.72],
+      ],
+    ],
+    picks: [2, 5, 7],
+    kicks: [0, 3, 6],
+    snare: [2, 6],
+    bass: [
+      [0, 0, 1.21],
+      [3, 7, 1.21],
+      [6, 12, 0.8],
+    ],
+    chase: [12, 19, 24, 12, 19, 24, 19, 12],
+    accents: [0, 3, 6],
+    drive: [0, 3, 6],
+  },
+];
+export function chooseTrack(previous, random = Math.random) {
+  const count = catalog.length;
+  const skip = Number.isInteger(previous) && previous >= 0 && previous < count;
+  const chosen = Math.floor(random() * (count - (skip ? 1 : 0)));
+  return skip && chosen >= previous ? chosen + 1 : chosen;
+}
 const tau = Math.PI * 2;
 function instrument(kind, midi) {
   const hz = 440 * 2 ** ((midi - 69) / 12);
@@ -285,16 +543,20 @@ function kit(random) {
   return { kick, hat, snare };
 }
 
-export async function lounge(ctx, pause) {
-  const size = rate * bar * form.length;
+export async function lounge(ctx, pause, index = 0) {
+  const song = catalog[index];
+  const beat = 60 / song.bpm,
+    bar = 4 * beat;
+  const size = Math.round(rate * bar * song.bars.length);
   const buffer = ctx.createBuffer(2, size, rate);
   const left = buffer.getChannelData(0),
     right = buffer.getChannelData(1);
   const suspense = ctx.createBuffer(1, size, rate);
   const pulse = suspense.getChannelData(0);
-  let seed = 903;
+  let seed = 903 + index;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const { kick, snare, hat } = kit(random);
+  if (pause) await pause();
   const bank = new Map();
   function note(kind, key) {
     const id = kind + key;
@@ -303,6 +565,7 @@ export async function lounge(ctx, pause) {
   }
   // Release tails wrap through the first bar, including the room reflections.
   function hit(wave, time, beats, level, pan = 0, target = null) {
+    level *= target ? (song.urgentGain ?? 1) : (song.gain ?? 1);
     const length = Math.min(wave.length, Math.round(beats * beat * rate));
     const attack = Math.min(0.003 * rate, length * 0.042);
     const release = Math.min(0.133 * rate, length * 0.36);
@@ -319,13 +582,16 @@ export async function lounge(ctx, pause) {
       if (++index === size) index = 0;
     }
   }
-  for (let i = 0; i < form.length; i++) {
+  for (let i = 0; i < song.bars.length; i++) {
     const when = i * bar;
-    const [root, ...strings] = chords[form[i]];
-    const hook = (i >= 16 && i < 24) || i >= 40;
-    const bridge = i >= 32 && i < 36;
+    const { symbol, notes, style } = song.bars[i];
+    const [root, ...strings] = chords[symbol].map(
+      (key) => key + song.transpose,
+    );
+    const hook = style === "hook",
+      bridge = style === "break";
     const at = (eighth) => when + (eighth * beat) / 2;
-    const pattern = rhythm[bridge ? 3 : hook ? 2 : i % 2];
+    const pattern = song.patterns[bridge ? 3 : hook ? 2 : i % 2];
     for (const [step, length, velocity] of pattern) {
       const up = step % 2;
       const stroke = up ? strings.slice(-3).reverse() : strings;
@@ -348,24 +614,55 @@ export async function lounge(ctx, pause) {
           );
       }
     }
-    for (const [step, key, len] of melody[i]) {
+    if (song.picks && !hook && i !== song.bars.length - 1) {
+      for (const [n, step] of song.picks.entries())
+        hit(
+          note("guitar", strings.at(-1 - (n % 3))),
+          at(step),
+          0.8,
+          0.052,
+          0.46,
+        );
+    }
+    for (const [step, degree, len] of notes) {
+      const key = degree + song.transpose;
       const time = at(step) + 0.008;
       hit(note("lead", key), time, len, 0.062, 0.23);
       hit(note("lead", key), time + 0.375, len, 0.009, -0.48);
     }
-    hit(note("bass", root), when, bridge ? 1.79 : 1.28, 0.115);
-    if (!bridge) hit(note("bass", root + 12), at(3), 0.35, 0.078);
-    hit(note("bass", root), at(4), 0.86, 0.108);
-    hit(note("bass", root + (i % 2 ? 7 : 12)), at(6), 0.8, 0.085);
-    hit(kick, when, 0.58, 0.195);
-    if (!bridge) hit(kick, at(4), 0.56, 0.156);
-    if (hook || i % 4 === 3) hit(kick, at(3), 0.43, 0.114);
+    const bass = bridge
+      ? [
+          [0, 0, 1.8],
+          [4, 0, 0.86],
+          [6, 7, 0.65],
+        ]
+      : song.bass;
+    for (const [step, interval, length] of bass) {
+      hit(
+        note("bass", root + interval),
+        at(step),
+        length,
+        interval ? 0.083 : 0.115,
+      );
+    }
+    const kicks = bridge
+      ? [0]
+      : hook && song.floorKick
+        ? song.drive
+        : song.kicks;
+    for (const step of kicks)
+      hit(kick, at(step), 0.58, step === 0 ? 0.195 : 0.15);
+    if (song.extraKick && (hook || i % 4 === 3))
+      hit(kick, at(song.extraKick), 0.43, 0.114);
     if (i % 8 === 7) hit(snare, at(7), 0.32, 0.122, 0.16);
-    for (const step of bridge ? [4] : [2, 6]) {
+    for (const step of bridge ? [4] : song.snare) {
       hit(snare, at(step) + 0.006, 0.56, 0.175, 0.03);
       if (hook) hit(snare, at(step) + 0.024, 0.36, 0.079, -0.32);
     }
 
+    // The opening bars also synthesize most of the instrument samples.
+    // Yield before and after the first few chase parts while the cache fills.
+    if (pause && i < 2) await pause();
     // Same chord and downbeat as the main cue. Tighter eighth-note bass
     // and a climbing muted riff carry the pressure through any crossfade.
     for (let j = 0; j < 8; j++) {
@@ -373,7 +670,7 @@ export async function lounge(ctx, pause) {
       const off = j % 2;
       if (!bridge || off)
         hit(hat, time + random() * 0.004, 0.22, off ? 0.051 : 0.033, 0.36);
-      const key = root + [12, 19, 12, 24, 19, 12, 19, 24][j];
+      const key = root + song.chase[j];
       hit(
         note("bass", root + (j === 7 ? 7 : 0)),
         time,
@@ -384,10 +681,10 @@ export async function lounge(ctx, pause) {
       );
       hit(note("guitar", key), time, 0.32, off ? 0.04 : 0.063, 0, pulse);
       hit(hat, time, 0.22, off ? 0.06 : 0.039, 0, pulse);
-      if (j % 4 === 0) hit(kick, time, 0.53, 0.16, 0, pulse);
+      if (song.drive.includes(j)) hit(kick, time, 0.53, 0.16, 0, pulse);
       if (j % 4 === 2) hit(snare, time, 0.47, 0.15, 0, pulse);
-      if (j === 0 || j === 3 || j === 6) {
-        const pitch = strings.at(j === 3 ? -1 : -2);
+      if (song.accents.includes(j)) {
+        const pitch = strings.at(song.accents.indexOf(j) % 2 ? -1 : -2);
         hit(
           note("lead", pitch),
           time,
@@ -398,7 +695,7 @@ export async function lounge(ctx, pause) {
         );
       }
     }
-    if (pause && i % 2 === 1) await pause();
+    if (pause && (i < 3 || i % 2 === 1)) await pause();
   }
   // Short, diffuse stereo room. Read unmodified samples so the final
   // reflection in the loop flows directly into its pickup.
@@ -429,7 +726,7 @@ export async function lounge(ctx, pause) {
     end = start;
     if (pause) await pause();
   }
-  return { music: buffer, suspense };
+  return { music: buffer, suspense, title: song.title, bpm: song.bpm };
 }
 
 // A descending minor figure. The last note scoops down with a soft,

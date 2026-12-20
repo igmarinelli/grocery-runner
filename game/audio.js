@@ -1,4 +1,5 @@
-import { gameOverClip, lounge, roomMix } from "./lounge.js";
+import { footfall } from "./footsteps.js";
+import { chooseTrack, gameOverClip, lounge, roomMix } from "./lounge.js";
 import { pickReply, replies } from "./replies.js";
 import { murmur } from "./murmur.js";
 import { speechMotion } from "./expression.js";
@@ -238,10 +239,13 @@ export function makeAudio(ctx) {
     tone(480, 394, 0.095, 0.023, delay + 0.043);
     rustle(1730, 0.048, 0.12, delay + 0.076);
   }
+  const shoes = [];
+  let previousStep = -Infinity, foot = 0;
   function step(rush) {
-    tone(109 + Math.random() * 12, 54, 0.125, 0.032 + rush * 0.016);
-    rustle(320, 0.105, 0.17);
-    rustle(1170, 0.026, 0.13, 0.025);
+    if (!audible() || !inside || ctx.currentTime - previousStep < .115) return;
+    previousStep = ctx.currentTime;
+    foot = (foot + 1) % 4;
+    oneShot(shoes[foot] ??= footfall(ctx,foot), .75 + .25 * Math.min(1,Math.max(0,rush)));
   }
   function exhale() {
     if(!audible()||!inside||voice||replyTimer)return;
@@ -269,10 +273,16 @@ export function makeAudio(ctx) {
         .catch(() => null)
     : null;
   let sting, bonus;
-  function oneShot(buffer) {
+  function oneShot(buffer, level = 1) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(master);
+    if (level === 1) source.connect(master);
+    else {
+      const gain = ctx.createGain();
+      gain.gain.value = level;
+      source.connect(gain);
+      gain.connect(master);
+    }
     effects.add(source);
     source.onended = () => effects.delete(source);
     source.start();
@@ -288,7 +298,7 @@ export function makeAudio(ctx) {
     if (notification) {
       const sound = await notification;
       if (!audible()) return;
-      if (sound) return oneShot(sound);
+      if (sound) return oneShot(sound, .6);
     }
     for (const [hz, offset, level, len] of [
       [830.61, 0, 0.101, 0.48],
@@ -320,8 +330,11 @@ export function makeAudio(ctx) {
     : globalThis.requestAnimationFrame
       ? () => new Promise(requestAnimationFrame)
       : undefined;
+  const lastSong = "grocery-runner:music";
+  let song;
+  try { song = JSON.parse(localStorage.getItem(lastSong)); } catch {}
   async function music(r) {
-    track ??= lounge(ctx, pause);
+    track ??= lounge(ctx, pause, song);
     const score = await track;
     if (room !== r || !audible() || !inside) return;
     r.musicStarted = ctx.currentTime;
@@ -458,6 +471,13 @@ export function makeAudio(ctx) {
     },
     inside(value) {
       if (!value) {stopSpeech();tense(false);}
+      if (value && !inside) {
+        song = chooseTrack(song);
+        try { localStorage.setItem(lastSong, JSON.stringify(song)); } catch {}
+        track = null;
+        offset = 0;
+        previousStep = -Infinity;
+      }
       inside = value;
       updateRoom();
     },

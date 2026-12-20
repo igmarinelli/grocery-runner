@@ -425,11 +425,15 @@ export function care(
         color,
         roughness: 1,
       });
+    // Keep the clear wrapper outside the scrub pads, including the top
+    // and bottom. A shared surface here flickers as the camera moves.
+    film.roughness = 0.94;
+    label.roughness = 0.9;
     const foam = sponge(0xffdf39),
       scour = sponge(0x176c49);
     for (let j = -1; j <= 1; j++) {
-      box(0, j * 0.048 - 0.005, 0, w - 0.003, 0.038, d - 0.003, foam, g, 0.004);
-      box(0, j * 0.048 + 0.019, 0, w - 0.004, 0.01, d - 0.004, scour, g, 0.002);
+      box(0, j * 0.047 - 0.005, 0, w - 0.003, 0.037, d - 0.003, foam, g, 0.004);
+      box(0, j * 0.047 + 0.0185, 0, w - 0.004, 0.01, d - 0.004, scour, g, 0.002);
     }
     face(w - 0.002, 0.066, 0, d / 2 - 0.0006);
     box(0, 0, 0, w, h, d, film, g, 0.005);

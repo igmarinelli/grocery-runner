@@ -354,16 +354,20 @@ export function chiller({
         for (let j = 0; j < h; j += 7) c.fillRect(i, j, 4, 3);
     }),
   );
-  box(0, 1.05, -0.427, w, 2.1, 0.143, trim, g);
-  box(0, 1.16, -0.337, w - 0.05, 1.8, 0.027, grille, g);
+  // The old sides, canopy, back and kick plate shared the same outer
+  // face. Fit the side skins between the rails, with a recessed back.
+  const sideSkin = new T.MeshLambertMaterial({ map: brushed.map, color: 0xc4d2d1 });
+  const innerWidth = w - 0.088;
+  box(0, 1.145, -0.427, innerWidth, 1.708, 0.143, trim, g);
+  box(0, 1.145, -0.344, innerWidth, 1.7, 0.027, grille, g);
   box(0, 0.147, 0.05, w, 0.295, 1.06, trim, g, 0.02);
   box(0, 0.166, 0.585, w - 0.16, 0.139, 0.014, grille, g);
   box(0, 2.048, 0.058, w, 0.104, 1.095, lumber[3], g, 0.011);
   box(0, 1.985, 0.423, w - 0.09, 0.019, 0.106, lamp, g);
   for (const sign of [-1, 1]) {
-    box(sign * (w / 2 - 0.022), 1.099, 0.044, 0.044, 1.94, 1.06, brushed, g);
-    box(sign * (w / 2 - 0.024), 1.121, 0.585, 0.044, 1.917, 0.034, trim, g);
-    box(sign * (w / 2 - 0.024), 1.119, 0.604, 0.01, 1.879, 0.004, warm, g);
+    box(sign * (w / 2 - 0.022), 1.145, 0.039, 0.044, 1.716, 1.084, sideSkin, g, 0.004);
+    box(sign * (w / 2 - 0.024), 1.145, 0.590, 0.056, 1.716, 0.038, trim, g, 0.004);
+    box(sign * (w / 2 - 0.024), 1.145, 0.610, 0.01, 1.659, 0.004, warm, g);
   }
   const levels = [0.356, 0.774, 1.192, 1.61];
   for (const y of levels) {

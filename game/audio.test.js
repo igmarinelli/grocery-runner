@@ -125,13 +125,14 @@ test("store sounds require active play; dialogue ducks them and blur stops all s
   };
   substitute("__MESSAGE__", "YWJj");
   const sound = createBuffer(2, 20, 44100);
-  ctx.decodeAudioData = async bytes => {
+  ctx.decodeAudioData = async (bytes) => {
     assert.equal(new TextDecoder().decode(bytes), "abc");
     return sound;
   };
   const fx = makeAudio(ctx);
   await fx.ping();
   assert.equal(sources.at(-1).buffer, sound);
+  assert.equal(buses.at(-1).value, 0.6);
   const beforePing = sources.length;
   const waiting = fx.ping();
   win.dispatchEvent(new Event("blur"));
@@ -153,6 +154,11 @@ test("store sounds require active play; dialogue ducks them and blur stops all s
     2,
   );
   const [normal, suspense] = buses.slice(-2);
+  const beforeStep = sources.length;
+  fx.step(1);
+  fx.step(1);
+  assert.equal(sources.length, beforeStep + 1);
+  assert.equal(sources.at(-1).buffer.duration, 0.16);
   assert.equal(normal.value, roomMix.music);
   assert.equal(suspense.value, 0);
   fx.tense(true);
@@ -321,4 +327,19 @@ test("replies fit each speaker and occasionally leave a passing remark unanswere
     51,
   );
   assert.equal(pickReply(46), undefined);
+});
+
+import { footfall } from "./footsteps.js";
+test("all four shoe samples fade to silence without high-frequency spikes", () => {
+  for (let i = 0; i < 4; i++) {
+    const values = footfall({ createBuffer }, i).getChannelData(0);
+    assert.equal(Math.abs(values[0]), 0);
+    assert.equal(Math.abs(values.at(-1)), 0);
+    assert(Math.max(...values.map(Math.abs)) <= 0.03601);
+    const maxDelta = values.reduce(
+      (d, x, k) => Math.max(d, Math.abs(x - (values[k - 1] ?? 0))),
+      0,
+    );
+    assert(maxDelta < 0.005, "Largest adjacent sample difference: " + maxDelta);
+  }
 });

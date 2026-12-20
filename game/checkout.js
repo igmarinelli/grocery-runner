@@ -191,6 +191,15 @@ export function checkout({
       );
     }),
   );
+  // The cover is the front face. A second paper face just behind the
+  // illustration can bleed through at a distance or at grazing angles.
+  const pages = new T.BoxGeometry(0.219, 0.276, 0.047);
+  const indices = Array.from(pages.index.array);
+  const front = pages.groups[4];
+  indices.splice(front.start, front.count);
+  pages.clearGroups();
+  pages.setIndex(indices);
+  const covers = guides.map(({map}) => new T.MeshLambertMaterial({map}));
   function rack(g, number) {
     box(1.034, 0.456, 0.228, 1.275, 0.708, 0.07, steel, g);
     for (let row = 0; row < 2; row++) {
@@ -200,15 +209,15 @@ export function checkout({
         const x = 0.553 + i * 0.24;
         const stack = group(x, y + 0.153, 0.31, g);
         stack.rotation.x = -0.135;
-        box(0, 0, 0, 0.219, 0.276, 0.047, ivory, stack);
+        mesh(pages, ivory, 0, 0, 0, stack);
         face(
           stack,
           0,
           0,
-          0.024,
+          0.0235,
           0.219,
           0.276,
-          guides[(i + number + row * 2) % guides.length],
+          covers[(i + number + row * 2) % covers.length],
         );
       }
       box(1.034, y + 0.054, 0.368, 1.255, 0.02, 0.014, brushed, g);

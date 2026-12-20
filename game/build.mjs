@@ -5,12 +5,13 @@ import { build } from "esbuild";
 import { readFileSync as file, mkdirSync, writeFileSync } from "node:fs";
 const market = process.argv.includes("--market");
 const audit = process.argv.includes("--audit");
-const speech = Array.from({ length: 47 }, (_, i) => {
+const speech = Array.from({ length: 54 }, (_, i) => {
   const f = "game/voices/" + i + ".mp3";
   return market && existsSync(f)
     ? "data:audio/mpeg;base64," + file(f, "base64")
     : null;
 });
+const message = "game/voices/message.mp3";
 const hosted = process.argv.includes("--site");
 const webDir = audit ? "dist/site-test" : "dist/site";
 const output = (
@@ -18,6 +19,7 @@ const output = (
     entryPoints: ["game/run.js"],
     bundle: true,
     define: {
+      __MESSAGE__: JSON.stringify(market && existsSync(message) ? file(message,"base64") : null),
       __SPEECH__: JSON.stringify(speech),
       __MARKET__: String(market),
       __AUDIT__: String(audit),
@@ -25,6 +27,8 @@ const output = (
     write: false,
     outdir: webDir,
     entryNames: "market-[hash]",
+    // A shared run lives under /challenge/:id. Always load its textures from the site root.
+    publicPath: hosted ? "/" : "",
     assetNames: "assets/[name]-[hash]",
     loader: {
       ".jpg": hosted ? "file" : "dataurl",
@@ -33,9 +37,9 @@ const output = (
     },
     plugins: [
       {
-        name: "pack-runner",
+        name: "pack-characters",
         setup(build) {
-          build.onLoad({ filter: /Runner\.glb$/ }, ({ path }) => ({
+          build.onLoad({ filter: /(Runner|Wife)\.glb$/ }, ({ path }) => ({
             contents: gzipSync(file(path), { level: 9 }),
             loader: "binary",
           }));
@@ -69,6 +73,9 @@ const bundle = split
   : "";
 if (market) {
   if (split) {
+    const {buildCard}=await import("./card-build.mjs");
+    await buildCard(webDir);
+    if (Buffer.byteLength(js) > 25 * 1024 * 1024) throw Error("Game exceeds the Cloudflare static asset limit");
     writeFileSync(webDir + "/assets/" + bundle, js);
     writeFileSync(webDir + "/assets/home.png", file("frames/home.png"));
     writeFileSync(webDir + "/assets/share.jpg", file("game/brand/share.jpg"));
@@ -79,7 +86,7 @@ if (market) {
   }
   template = template
     .replace("Grocery Runner · The bakery", "Grocery Runner · Holy Foods")
-    .replace("<!-- SHARE -->", metadata(process.env.SITE_URL))
+    .replace("<!-- SHARE -->", "<!-- preview -->"+metadata(process.env.SITE_URL)+"<!-- end preview -->")
     .replace("<!-- MOBILE -->", file("game/launch.html", "utf8"))
     .replace("<!-- PROFILE -->", file("game/driver.html", "utf8"))
     .replace(

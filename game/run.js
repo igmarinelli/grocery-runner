@@ -140,6 +140,7 @@ async function run() {
         ui.hud.hidden=true;
         renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,-1,0),3.17)];
       },
+      get restocker() { return displays.shoppers.worker.status; },
       get bonuses() { return displays.bonuses.locations; },
       get wet() {
         return { station: displays.wet.station?.id, center: displays.wet.center, crossings: market.wetCrossings };
@@ -520,12 +521,13 @@ async function run() {
     if (market?.down) {
       if (market.aim(dx, dy)) return;
       pitch = -0.24;
+      motion.leaveBasket(pitch);
       unlockedLook=true;
       capture();
       return;
     }
     yaw -= dx * 0.0023;
-    pitch = clamp(pitch - dy * 0.0023, -1.47, 1.15);
+    pitch = clamp(pitch - dy * (market && held.children.length && dy > 0 ? 0.0045 : 0.0023), -1.47, 1.15);
   }
   function tick(dt, now) {
     const has = (code) => (keys.has(code) ? 1 : 0);
@@ -534,7 +536,7 @@ async function run() {
     const crouch = has("KeyC") || has("ControlLeft");
     yaw += (has("ArrowLeft") - has("ArrowRight")) * dt * 1.86;
     pitch = clamp(
-      pitch + (has("ArrowUp") - has("ArrowDown")) * dt * 1.2,
+      pitch + (has("ArrowUp") - has("ArrowDown")) * dt * (market && !down && held.children.length ? 1.85 : 1.2),
       -1.47,
       1.15,
     );
@@ -692,6 +694,7 @@ async function run() {
     if (mode === "unpacking") displays.kitchen.frame(now);
     if (market && ["play","meat","phone","pay","pause"].includes(mode)) {
       const remaining = market.timeLeft((now-start)/1000);
+      if(remaining) market.pressureTick((now-start)/1000,mode==="play");
       if (!remaining) market.expire();
       else if (mode !== "play") {
         const tag = mode === "phone" ? "" : ui.context.dataset.tag + " · ";
@@ -723,10 +726,10 @@ async function run() {
   addEventListener("keydown", (e) => {
     if(document.querySelector("#rankings[open]"))return;
     if(e.target.matches("input")){
-      if(e.key==="Enter"&&!e.repeat){e.preventDefault();begin()}
+      if(e.target===ui.nickname&&e.key==="Enter"&&!e.repeat){e.preventDefault();begin()}
       return;
     }
-    if(mode==="lobby" && e.target.matches("button") && ["Enter","Space"].includes(e.code))return;
+    if((mode==="lobby" || mode==="end") && e.target.matches("button,a") && ["Enter","Space"].includes(e.code))return;
     if (e.metaKey || e.altKey || (e.ctrlKey && e.code !== "ControlLeft"))
       return;
     if (e.repeat) return;

@@ -441,3 +441,83 @@ body:has(#hud[hidden]):not(:has(#dialog.conversation:not([hidden]))) #chatter {
 @media (prefers-reduced-motion: reduce) {
   #pointFeed > div { animation: none }
 }
+
+#creator,#endCredit a {color:var(--chalk);text-decoration:none}
+#creator {margin-left:auto;font:650 13px DM;white-space:nowrap; text-shadow:0 1px 5px #000}
+#creator b,#endCredit a{color:var(--accent)}
+#creator:hover,#endCredit a:hover{text-decoration:underline}
+#desktopOnly #creator{margin:8px auto 0}
+#challenge{
+  margin:12px 0;display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(100deg,#193c30,#0c211bec);border-left:4px solid var(--accent);
+  width:clamp(298px,29vw,420px);gap:10px;padding:10px 19px 10px 12px;
+  clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%);
+  font:650 15px/1.26 DM;text-align:left;overflow-wrap:anywhere
+}
+#challenge b{color:#fff}
+#challenge strong{font:italic 800 28px/1 Race;white-space:nowrap;color:var(--accent);text-transform:uppercase}
+#title:has(#challenge:not([hidden])) h1{width:min(36vw,47vh)}
+#title:has(#challenge:not([hidden])) .note{margin:1vh 0}
+#finish #endCredit{
+  font:600 12px/1.5 DM;color:#d4decf;text-align:center;
+  padding:12px 18px 15px;border-top:1px solid #ffffff20;background:#0b1412
+}
+.market #finish section{width:min(500px,100%)}
+.market #finish:not(.won) #aislewise{display:none}
+.market #finish.won section{
+  width:min(846px,97vw);display:grid;grid-template-columns:1.04fr 1fr;
+  grid-template-areas:"art actions" "score actions" "credit credit"
+}
+.market #finish.won #picture{grid-area:art;width:100%}
+.market #finish.won #summary{display:contents}
+.market #finish.won #endCredit{grid-area:credit}
+#details{padding:18px 25px 10px;grid-area:score;min-width:0}
+#outcome{overflow-wrap:anywhere}
+#finish #verdict{margin-top:5px;font-size:clamp(38px,4.7vw,54px)}
+#choices{
+  grid-area:actions;align-self:stretch;display:flex;flex-direction:column;justify-content:center;
+  text-align:center;min-width:0;padding:0 26px 20px
+}
+.won #choices{background:linear-gradient(145deg,#193229,#101e1a);padding:24px clamp(22px,3vw,40px)}
+#playerResult{display:block;color:var(--chalk);font:800 21px DM;letter-spacing:-.3px;overflow-wrap:anywhere;margin:0;text-transform:none}
+.market #summary #rank{padding:5px 0 23px;font-size:16px}
+#targetHint{margin:20px 0 7px;font:700 14px DM;color:#d8e1d0}
+#shareScore{gap:10px;min-height:54px;padding-inline:12px;font-size:23px}
+#manualShare{width:100%;margin-top:10px;user-select:all;padding:9px}
+.won #again{background:#e8f1df16;color:var(--chalk);border-block:1px solid #fff5}
+.won #again:hover,.won #again:focus-visible{color:var(--accent);background:#e8f1df26}
+.market #summary #aislewise{margin-top:24px;padding-top:20px;border-top:1px dashed #ffffff47;text-decoration:none;font-size:14px}
+#aislewise b{display:inline-block;margin-top:6px;color:var(--accent);font-size:15px}
+#aislewise:hover b{text-decoration:underline}
+#finish:not(.won) #summary{padding:0}
+#finish:not(.won) #details{padding-bottom:0}
+#rankings nav button{min-width:0;white-space:nowrap}
+#rankings .scores div{grid-template-columns:minmax(25px,auto) 1fr 69px 68px;overflow-wrap:anywhere}
+@media (max-width:760px){
+  .market #finish.won section{display:block;width:min(460px,94vw)}
+  .market #finish.won #summary{display:block;padding:0}
+  .market #finish{padding:12px}
+  .market #rankings nav button{font-size:10px;padding-inline:1px}
+}
+@media (max-aspect-ratio:87/100){
+  .market #lobby footer{display:flex;justify-content:center}
+  .market #lobby footer span{display:none}
+  .market #creator{margin:9px auto 0}
+}
+
+#playerReply {
+  position: fixed;
+  bottom: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  background: #101f1ced;
+  color: #fffaf0;
+  border-radius: 12px;
+  padding: .65em 1em;
+  font: 600 clamp(14px, 1.15vw, 19px) DM, sans-serif;
+  pointer-events: none;
+}
+#playerReply strong { color: #d6ff4b; margin-right: .65em }
+body:has(#dialog.conversation:not([hidden])) #playerReply { left: 25% }
+.xLogo {display:inline-block;vertical-align:-.16em;height:1.04em;width:auto;margin-left:.06em}

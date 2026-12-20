@@ -291,13 +291,13 @@ export function free(x, z) {
 export const money = (cents) => "$" + (cents / 100).toFixed(2);
 export const label = (p) =>
   p.family === "Corn" ? "Canned corn" : p.hint ? p.family : p.name;
-export function makeList(history = [], rand = Math.random) {
+export function makeList(history = [], rand = Math.random, targetSize) {
   const previous = history.at(-1) || [];
   const prior = previous.map((p) => p.family);
   const repeats = (f) => Number(prior.includes(f));
   const freq = (f) => history.flat().filter((p) => p.family === f).length;
   const sizes = [8, 9, 10, 11, 12].filter((n) => n !== previous.length);
-  const count = sizes[Math.floor(rand() * sizes.length)];
+  const count = Number.isInteger(targetSize) && targetSize>=8 && targetSize<=12 ? targetSize : sizes[Math.floor(rand() * sizes.length)];
   const pool = [...new Set(goods.filter(p=>!["flowers","candle","beer","wine"].includes(p.kind)).map((p) => p.family))].map((f) => ({
     f,
     cost: repeats(f) * 2.1 + freq(f) * 0.65 + rand() * 2.9,
@@ -371,7 +371,7 @@ export function review(
   deduct("Texts", Array.isArray(asks) ? asks.reduce((total,f)=>total+textCost(f),0) : asks * 10);
   deduct("Freezer left open", open ? 15 : 0);
   deduct("Cooler left open",beerOpen?15:0);
-  deduct("Wet floor", 10*wetCrossings);
+  deduct("Wet floor", wetCrossings>0?10:0);
   deduct("Paper bag", bag ? 0 : 1);
   const items = basket.length * 25,
     bonus = Math.round(

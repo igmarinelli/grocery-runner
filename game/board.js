@@ -25,7 +25,9 @@ export function scoreboard(ui, format, read, save) {
     revision = 0;
   const api = async (path, data) => {
     const response = await fetch("/api/" + path, {
-      signal: AbortSignal.timeout(4200),
+      signal: AbortSignal.timeout(
+        path === "start" || path === "finish" ? 12000 : 4200,
+      ),
       ...(data
         ? {
             method: "POST",
@@ -50,21 +52,25 @@ export function scoreboard(ui, format, read, save) {
     return read("scores" + size, []);
   }
   function draw(rows, hosted, rivals) {
-    if (!hosted && rows.length < 5) {
+    if (!hosted && display && rows.length < 5) {
       const key = "rivals" + display;
       const targets = read(key, null) ?? localRivals(display);
       save(key, targets);
       rivals = practiceRows(display, targets.slice(0, 5 - rows.length));
     }
     table.querySelector("small").textContent =
-      (hosted ? "Public" : "This browser") + "  /  " + display + " items";
+      (hosted ? "Public" : "This browser") +
+      "  /  " +
+      (display ? display + " items" : "Best per player");
     const host = table.querySelector(".scores");
     host.replaceChildren();
 
+    if (!rows.length && !rivals?.length)
+      host.textContent = "No ranked runs yet.";
     rows.forEach((s, i) => {
       const row = document.createElement("div");
       for (const value of [
-        i + 1,
+        s.place ?? i + 1,
         s.nickname,
         format(s.ms / 1000),
         s.points + " pts",
@@ -73,7 +79,7 @@ export function scoreboard(ui, format, read, save) {
         el.textContent = value;
         row.append(el);
       }
-      if (s.nickname === (hosted ? publicIdentity : identity))
+      if (s.mine || s.nickname === (hosted ? publicIdentity : identity))
         row.className = "mine";
       host.append(row);
     });
@@ -97,17 +103,17 @@ export function scoreboard(ui, format, read, save) {
     display = n;
     for (const b of buttons) b.classList.toggle("chosen", +b.value === n);
     if (!table.open) table.showModal();
-    draw(local(n), false);
+    draw(n ? local(n) : [localBest()].filter(Boolean), false);
     if (online)
       try {
-        const { rows, rivals } = await api("board?size=" + n);
+        const { rows, rivals } = await api("board?size=" + (n || "global"));
         if (display === n) draw(rows, true, rivals);
       } catch {}
   }
-  for (let n = 8; n <= 12; n++) {
+  for (const n of [0, 8, 9, 10, 11, 12]) {
     const button = document.createElement("button");
     button.value = n;
-    button.textContent = n + " items";
+    button.textContent = n ? n + " items" : "Global";
     button.onclick = () => show(n);
     buttons.push(button);
     table.querySelector("nav").append(button);
@@ -120,8 +126,16 @@ export function scoreboard(ui, format, read, save) {
     where.insertAdjacentElement("afterend", b);
     return b;
   }
-  const home = link(ui.best),
-    end = link(ui.again);
+  const home = link(ui.best);
+  function localBest() {
+    return [8, 9, 10, 11, 12]
+      .flatMap((size) =>
+        local(size)
+          .filter((s) => s.nickname === identity)
+          .map((s) => ({ ...s, size })),
+      )
+      .sort((a, b) => b.points - a.points || a.ms - b.ms)[0];
+  }
   function remember(name, hosted) {
     identity = name;
     if (hosted) publicIdentity = name;
@@ -129,7 +143,7 @@ export function scoreboard(ui, format, read, save) {
     home.textContent =
       name + (hosted ? "  ·  Public scores" : "  ·  Local scores");
   }
-  async function prepare(list, nickname) {
+  async function prepare(list, nickname, targetSize) {
     if (nickname !== undefined) {
       const error = validateNickname(nickname);
       if (error) throw new NicknameError(error);
@@ -141,7 +155,7 @@ export function scoreboard(ui, format, read, save) {
     revision++;
     if (online) {
       try {
-        const r = await api("list", { nickname });
+        const r = await api("list", { nickname, targetSize });
         const serverList = r.items.map((name) =>
           goods.find((p) => p.name === name),
         );
@@ -166,37 +180,42 @@ export function scoreboard(ui, format, read, save) {
   }
   async function finish(result, seconds, items, options) {
     const stamp = revision;
-    end.textContent = "Leaderboard";
-    if (result.win) {
-      const scores = [
-        ...local(current),
-        {
-          nickname: identity || "You",
-          points: result.score,
-          ms: Math.round(seconds * 1000),
-        },
-      ];
-      save(
-        "scores" + current,
-        scores.sort((a, b) => b.points - a.points || a.ms - b.ms).slice(0, 20),
-      );
-      end.textContent = "Local scores";
-    }
     const id = run;
-    if (!id || !(await started)) return;
-    try {
-      const data = await api("finish", {
-        id,
-        items: items.map((p) => p.name),
-        ...options,
-      });
-      if (stamp === revision && data.points !== null)
-        end.textContent =
-          "Public · " + data.points + " pts · " + format(data.ms / 1000) + " ↗";
-    } catch {}
+    let data;
+    if (id) {
+      // The server can have started the clock even if the browser missed
+      // its acknowledgement during shader compilation. Let D1 decide.
+      await started;
+      try {
+        const saved = await api("finish", {
+          id,
+          items: items.map((p) => p.name),
+          ...options,
+        });
+        if (saved.points !== null) data = saved;
+      } catch {}
+    }
+    if (!result.win || stamp !== revision) return;
+    const scores = [
+      ...local(current),
+      {
+        nickname: identity || "You",
+        points: data?.points ?? result.score,
+        ms: data?.ms ?? Math.round(seconds * 1000),
+      },
+    ];
+    save(
+      "scores" + current,
+      scores.sort((a, b) => b.points - a.points || a.ms - b.ms).slice(0, 20),
+    );
+    return data;
   }
   return {
-    timeout(){ end.textContent="Leaderboard"; run=null; },
+    localBest,
+    show,
+    timeout() {
+      run = null;
+    },
     prepare,
     start,
     finish,

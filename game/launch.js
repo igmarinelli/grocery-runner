@@ -13,6 +13,8 @@ if (phone) {
   get("lobby").hidden = true;
   get("desktopOnly").hidden = false;
   get("desktopOnly").prepend(get("title").querySelector("h1"));
+  get("desktopOnly").querySelector("h2").before(get("challenge"));
+  get("desktopOnly").append(get("creator"));
   get("copyLink").onclick = async () => {
     try {
       await navigator.clipboard.writeText(location.href);

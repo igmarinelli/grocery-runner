@@ -31,6 +31,7 @@
     "opentype.js": "1.3.4",
     "playwright-core": "1.66.1",
     "prettier": "3.10.3",
+    "sharp": "0.35.5",
     "wrangler": "4.176.0",
     "ws": "8.23.4"
   }

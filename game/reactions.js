@@ -1,3 +1,5 @@
+import { tracks } from "./visemes.js";
+
 // Clip IDs 0–8 belong to shoppers, staff and the original list assignment.
 // Store lines separately from the scoring rules. A joke never changes points.
 export const greetings = [
@@ -107,6 +109,7 @@ export function chooseReaction(
       emotion,
       text,
       voice: 12 + i,
+      visemes: tracks[i],
       duration: durations[i] ?? Math.max(2, text.length * 0.065),
     }))
     .filter((l) => l.key === reason);

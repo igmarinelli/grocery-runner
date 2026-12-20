@@ -1,4 +1,5 @@
-import {remainingSeconds} from "../game/clock.js";
+import { challenge } from "./challenge.js";
+import { remainingSeconds } from "../game/clock.js";
 import { randomNickname, validateNickname } from "../game/nickname.js";
 import { practiceRows } from "../game/rivals.js";
 import { goods, makeList, review } from "../game/market-data.js";
@@ -14,8 +15,33 @@ const taken = () =>
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
-    if (!u.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     const db = (sql, ...args) => env.DB.prepare(sql).bind(...args);
+    if (u.pathname.startsWith("/challenge/")) return challenge(req, env, db);
+    if (!u.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
+    const token = req.headers
+      .get("cookie")
+      ?.match(/(?:^|; *)runner=([a-f0-9-]{36})(?:;|$)/)?.[1];
+    // One ranked result per player, across every list size. Include the
+    // requesting player's row even if it is outside the first page.
+    const globalBoard = async () =>
+      (
+        await db(
+          `
+      WITH runs AS (
+        SELECT player,points,ms,size,finished,
+          ROW_NUMBER() OVER(PARTITION BY player ORDER BY points DESC,ms,finished,id) AS choice
+        FROM attempts WHERE points IS NOT NULL
+      ), ranked AS (
+        SELECT *,ROW_NUMBER() OVER(ORDER BY points DESC,ms,finished,player) AS place
+        FROM runs WHERE choice=1
+      )
+      SELECT nickname,points,ms,size,place,player=? AS mine
+      FROM ranked JOIN players ON player=players.id
+      WHERE place<=20 OR player=? ORDER BY place`,
+          token ?? "",
+          token ?? "",
+        ).all()
+      ).results;
     const board = async (size) =>
       (
         await db(
@@ -25,6 +51,8 @@ export default {
       ).results;
     const path = u.pathname;
     if (path === "/api/board" && req.method === "GET") {
+      if (u.searchParams.get("size") === "global")
+        return reply({ rows: await globalBoard() });
       const size = Number(u.searchParams.get("size"));
       if (!Number.isInteger(size) || size < 8 || size > 12) return bad();
       const rows = await board(size);
@@ -54,9 +82,6 @@ export default {
       return bad();
     }
     if (!b || typeof b !== "object") return bad();
-    const token = req.headers
-      .get("cookie")
-      ?.match(/(?:^|; *)runner=([a-f0-9-]{36})(?:;|$)/)?.[1];
     let user = token
       ? await db("SELECT * FROM players WHERE id=?", token).first()
       : null;
@@ -111,7 +136,7 @@ export default {
         }
       }
       const previous = JSON.parse(user.history);
-      const list = makeList(previous);
+      const list = makeList(previous, Math.random, b.targetSize);
       const items = list.map((p) => p.name);
       const history = JSON.stringify(
         [...previous, list.map(({ family, name }) => ({ family, name }))].slice(
@@ -161,7 +186,7 @@ export default {
     ).first();
     if (!attempt) return bad();
     const ms = now - attempt.started;
-    const minutes=b.extraMinutes ?? 0;
+    const minutes = b.extraMinutes ?? 0;
     const find = (name) => goods.find((p) => p.name === name);
     if (
       !Array.isArray(b.items) ||
@@ -171,13 +196,16 @@ export default {
       typeof b.open !== "boolean" ||
       typeof b.beerOpen !== "boolean" ||
       !Number.isSafeInteger(b.wetCrossings ?? 0) ||
-      (b.wetCrossings ?? 0) < 0 || (b.wetCrossings ?? 0) > 3600 ||
+      (b.wetCrossings ?? 0) < 0 ||
+      (b.wetCrossings ?? 0) > 3600 ||
       !Array.isArray(b.asks) ||
       b.asks.length > 3 ||
       new Set(b.asks).size !== b.asks.length ||
       ms < 8000 ||
-      !Number.isInteger(minutes) || minutes<0 || minutes>2 ||
-      !remainingSeconds(ms/1000,minutes)
+      !Number.isInteger(minutes) ||
+      minutes < 0 ||
+      minutes > 2 ||
+      !remainingSeconds(ms / 1000, minutes)
     )
       return bad();
     const wanted = JSON.parse(attempt.wanted).map(find);
@@ -196,9 +224,13 @@ export default {
       b.id,
     ).first();
     if (!saved) return bad();
-    const rows = await board(attempt.size);
+    const global = result.win
+      ? (await globalBoard()).find((r) => r.mine)
+      : null;
     return reply({
-      rows,
+      global,
+      challenge: result.win ? "/challenge/" + attempt.id : null,
+      bonus: result.bonus,
       ms,
       points: result.win ? result.score : null,
       nickname: user.nickname,

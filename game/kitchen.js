@@ -12,7 +12,8 @@ export async function kitchen({renderer,world,mesh,group,box,cyl,shade,paint,met
   set.background=new T.Color(0xe5ccab);
   const sun=new T.DirectionalLight(0xffedcd,2.38);
   sun.position.set(-2,3,1);
-  set.add(sun,new T.HemisphereLight(0xfff4e3,0xffddb4,1.52));
+  const fill = new T.HemisphereLight(0xfff4e3,0xffddb4,1.52);
+  set.add(sun,fill);
   for(let i=0;i<14;i++) box(0,-.038,-1.02+i*.152,3,.076,.152,lumber[i%6],set,.002);
   const tile=new T.MeshStandardMaterial({color:0xe9e5d6,roughness:.21});
   box(0,.65,-1.562,5,2,.1,0x998874,set);
@@ -108,6 +109,8 @@ export async function kitchen({renderer,world,mesh,group,box,cyl,shade,paint,met
   let startTime, elapsed, duration, objects=[], done, audio, quiet;
   let reaction, spoken, cut, onVerdict, layout;
   function start(contents,reveal,reuse,fx,onDone,line,verdict) {
+    sun.intensity=2.38;
+    fill.intensity=1.52;
     reaction=line;
     onVerdict=verdict;
     spoken=false;
@@ -173,6 +176,8 @@ export async function kitchen({renderer,world,mesh,group,box,cyl,shade,paint,met
     if(t>=duration) {
       if(!reaction)return skip();
       if(hud.dataset.shot!=="reaction") {
+        sun.intensity=1.85;
+        fill.intensity=1.2;
         cut=now;
         hud.dataset.shot="reaction";
         wife.show(true);
@@ -187,13 +192,13 @@ export async function kitchen({renderer,world,mesh,group,box,cyl,shade,paint,met
         audio?.speak(reaction.voice,reaction.text,1);
       }
       if(beat>reaction.duration+.48)return skip();
-      // Keep her eyes, hands and the last groceries in the same frame.
+      // Frame the conversation above the far edge of the countertop.
       const distance=Math.max(1,.83/camera.aspect);
       const push=quiet?0:.116*T.MathUtils.smoothstep(beat,-.3,reaction.duration);
-      camera.position.set(.048,.703,-.948+distance*(2.028-push));
-      camera.lookAt(0,.542,-.948);
+      camera.position.set(.048,.703,-.948+distance*(1.68-push));
+      camera.lookAt(0,.626,-.948);
       camera.updateProjectionMatrix();
-      wife.frame(now,beat,reaction,quiet);
+      wife.frame(now,audio?.speechTime ?? beat,reaction,quiet);
       renderer.clear();
       renderer.render(set,camera);
       return;

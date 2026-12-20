@@ -1,4 +1,4 @@
-import { isBasketOpen, openPitch, carryingPitch } from "./basket-look.js";
+import { isBasketOpen, openPitch, carryThreshold } from "./basket-look.js";
 import * as T from "three";
 
 // Move the hand closer than the raised rim while retaining the original
@@ -60,7 +60,8 @@ export function makeMotion({
     stride = 0,
     step = 0,
     lean = 0;
-  let basketOpen = false,
+  let threshold = openPitch,
+    basketOpen = false,
     opening = 0,
     carry = 0;
   const from = new T.Vector3(),
@@ -71,6 +72,7 @@ export function makeMotion({
 
   function reset(intro) {
     if (flight) land();
+    threshold = openPitch;
     basketOpen = false;
     carry = 0;
     opening = intro && !reduced.matches ? 1 : 0;
@@ -102,6 +104,8 @@ export function makeMotion({
     if (flight) land();
     if (compact && (parent === held || parent === basket))
       scale = fitProduct(m, spin, hands, parent === basket ? scale : 0);
+    if (compact && !basketOpen && parent === held)
+      threshold = carryThreshold(camera.rotation.x);
     positionIn(parent, m);
     const acrossRim =
       compact && (parent === basket || m.parent === basket)
@@ -210,12 +214,19 @@ export function makeMotion({
     }
     camera.updateMatrixWorld();
     const carrying = compact && held.children.length > 0;
-    basketOpen = compact && isBasketOpen(basketOpen, pitch, carrying);
-    const threshold = carrying ? carryingPitch : openPitch;
+    // Latch the entry threshold through the drop. Otherwise stowing an
+    // item at a shallow pitch would close the basket on the next frame.
+    if (!basketOpen) {
+      // Keep the drop gesture short even after looking up from a low shelf.
+      threshold = carrying ? Math.max(threshold, carryThreshold(pitch)) : openPitch;
+    }
+    const wasOpen = basketOpen;
+    basketOpen = compact && isBasketOpen(wasOpen, pitch, threshold);
+    if (wasOpen && !basketOpen && carrying) threshold = carryThreshold(pitch);
     const target = compact
       ? basketOpen
         ? 1
-        : T.MathUtils.smoothstep(-pitch, 0.8, -threshold) * 0.18
+        : T.MathUtils.smoothstep(-pitch, -threshold - 0.20, -threshold) * 0.18
       : T.MathUtils.smoothstep(-pitch, 0.47, 0.91);
     lift = quiet ? target : T.MathUtils.damp(lift, target, 23, dt);
     bounce = T.MathUtils.damp(bounce, 0, 17, dt);
@@ -266,5 +277,9 @@ export function makeMotion({
     animateItem(dt);
     return { down: compact ? basketOpen : lift > 0.63 && pitch < -0.69, rush };
   }
-  return { reset, transfer, speed, update };
+  function leaveBasket(pitch) {
+    basketOpen = false;
+    threshold = held.children.length ? carryThreshold(pitch) : openPitch;
+  }
+  return { reset, transfer, speed, update, leaveBasket };
 }

@@ -19,3 +19,18 @@ WITH sizes(n) AS (VALUES(8),(9),(10),(11),(12)),
 slots(i,name,pace) AS (VALUES (1,'RocketPear',13),(2,'SalsaSam',19),(3,'BeanThere',31),(4,'LoafCoach',44),(5,'SlowKiwi',62))
 INSERT OR IGNORE INTO rivals(size,slot,nickname,ms)
 SELECT n,i,name,round((31+n*4.9)*pace*100) + abs(random()%3900) FROM sizes CROSS JOIN slots;
+
+-- A challenge is a snapshot of the winner's public name at payment.
+-- Never put the player cookie, shopping list or a failed attempt on a card.
+CREATE TABLE IF NOT EXISTS challenges (
+  attempt TEXT PRIMARY KEY REFERENCES attempts(id) ON DELETE CASCADE,
+  nickname TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS record_challenge
+AFTER UPDATE OF finished ON attempts
+WHEN OLD.finished IS NULL AND NEW.finished IS NOT NULL AND NEW.points IS NOT NULL
+BEGIN
+  INSERT INTO challenges (attempt,nickname)
+  SELECT NEW.id,nickname FROM players WHERE id=NEW.player;
+END;
+CREATE INDEX IF NOT EXISTS player_best ON attempts(player,points DESC,ms,finished) WHERE points IS NOT NULL;

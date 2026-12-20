@@ -158,8 +158,8 @@ try {
   if (process.env.MARKET_URL) {
     await page.waitForFunction(() =>
       document
-        .querySelector("#summary .records")
-        .textContent.includes("Public"),
+        .querySelector("#rank")
+        .textContent.includes("Global rank"),
     );
     await page.click("#summary .records");
     await page.waitForFunction(() =>

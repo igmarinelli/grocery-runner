@@ -2,10 +2,11 @@ import * as T from "three";
 import { counters } from "./market-data.js";
 import { clear } from "./paths.js";
 
-// A camera-facing number stays readable even when its arrow points back.
+// Distinguish the three routes by both shape and colour.
 // Use the same colours and type on the shopping list.
 export const routeColors = ["#d7ff51", "#92eadc", "#ffca85"];
-function numberMap(index) {
+export const routeSymbols=["●","◆","▲"];
+function markerMap(index) {
   // The headless path tests evaluate transforms without a DOM.
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
@@ -18,9 +19,13 @@ function numberMap(index) {
   c.strokeStyle = c.fillStyle = "#102820";
   c.lineWidth = 7;
   c.stroke();
-  c.font = "900 64px DM, sans-serif";
-  c.textAlign = "center";
-  c.fillText(String(index + 1), 48, 70);
+  c.beginPath();
+  if(index===0)c.arc(48,48,20,0,Math.PI*2);
+  else {
+    const points=index===1?[[48,20],[75,48],[48,76],[21,48]]:[[48,19],[76,68],[20,68]];
+    for(const [x,y] of points)c.lineTo(x,y);
+  }
+  c.fill();
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   return texture;
@@ -97,7 +102,7 @@ export function makeGroundCues(world) {
     );
     const badge = new T.Sprite(
       new T.SpriteMaterial({
-        map: numberMap(index),
+        map: markerMap(index),
         transparent: true,
         depthTest: true,
         depthWrite: false,

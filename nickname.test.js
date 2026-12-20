@@ -144,7 +144,57 @@ test("players can rename without losing records or claiming another player's nam
     assert.equal((await finish(minutes)).status, 400);
   const result = await finish(1);
   assert.equal(result.status, 200);
-  assert.ok((await result.json()).ms >= 310000);
+  const win = await result.json();
+  assert.ok(win.ms >= 310000);
+  assert.equal(win.global.place, 1);
+  assert.equal(win.challenge, "/challenge/" + attempt.id);
+  const env = {
+    DB,
+    ASSETS: {
+      fetch: () =>
+        new Response(
+          '<title>Title</title><!-- preview --><!-- end preview --><div id="challenge" hidden><!-- target --></div>',
+        ),
+    },
+  };
+  const address = origin + win.challenge;
+  const shared = async () =>
+    (await worker.fetch(new Request(address), env)).text();
+  const html = await shared();
+  assert.ok(html.includes('property="og:image" content="' + address + '.png"'));
+  assert.ok(html.includes('data-points="' + win.points + '"'));
+  assert.ok(html.includes('data-size="' + attempt.items.length + '"'));
+  assert.ok(html.includes("HubbyExpress"));
+  assert.equal(html.includes(token.slice(7)), false);
+  assert.equal(
+    (
+      await worker.fetch(new Request(address + ".png", { method: "HEAD" }), env)
+    ).headers.get("content-type"),
+    "image/png",
+  );
+  const rematch = await (
+    await list(
+      { nickname: "NewAlias", targetSize: attempt.items.length },
+      token,
+    )
+  ).json();
+  assert.equal(rematch.items.length, attempt.items.length);
+  assert.equal(await shared(), html);
+  assert.equal(
+    (await worker.fetch(new Request(origin + "/challenge/" + rematch.id), env))
+      .status,
+    404,
+  );
+  const ranked = await worker.fetch(
+    new Request(origin + "/api/board?size=global", {
+      headers: { cookie: token },
+    }),
+    env,
+  );
+  const rows = (await ranked.json()).rows;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].mine, 1);
+  assert.equal(rows[0].nickname, "NewAlias");
   assert.equal((await finish(2)).status, 400);
   const requests = await Promise.all(
     ["yesDear", "YesDear"].map((nickname) => list({ nickname })),
@@ -206,4 +256,29 @@ test("scoreboard rejects conflicts, remembers accepted names and keeps offline s
     saved.scores8.map((s) => s.nickname),
     ["HubbyExpress", "Previous"],
   );
+
+  // The start write can succeed even if its acknowledgement never arrives.
+  const calls = [];
+  globalThis.fetch = async (path, options) => {
+    calls.push(path);
+    if (path === "/api/list")
+      return Response.json({
+        nickname: "HubbyExpress",
+        id: "demo",
+        items: Array(8).fill("Sourdough"),
+      });
+    if (path === "/api/start") throw new Error("response timed out");
+    assert.equal(JSON.parse(options.body).id, "demo");
+    return Response.json({
+      points: 730,
+      ms: 41000,
+      challenge: "/challenge/demo",
+    });
+  };
+  const cart = await board.prepare(list, "HubbyExpress");
+  board.start(false, 8);
+  const win = await board.finish({ win: true, score: 740 }, 40, cart, {});
+  assert.deepEqual(calls, ["/api/list", "/api/start", "/api/finish"]);
+  assert.equal(win.challenge, "/challenge/demo");
+  assert.equal(saved.scores8[0].points, 730);
 });

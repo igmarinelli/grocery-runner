@@ -3,7 +3,7 @@ import * as T from "three";
 import { makeMotion } from "./game/motion.js";
 import assert from "node:assert/strict";
 import { makePressure } from "./game/pressure.js";
-import { inBasket, isBasketOpen } from "./game/basket-look.js";
+import { inBasket, isBasketOpen, carryThreshold } from "./game/basket-look.js";
 
 test("only new progress resets urgency, and a complete list stops ticking", () => {
   const update = makePressure();
@@ -40,11 +40,14 @@ test("low shelves stay accessible and every side of the basket permits exit", ()
 });
 
 test("holding a product opens the basket earlier and stowing keeps it open", () => {
-  assert.equal(isBasketOpen(false, -0.95, false), false);
-  assert.equal(isBasketOpen(false, -0.95, true), true);
-  assert.equal(isBasketOpen(false, -0.91, true), false);
-  assert.equal(isBasketOpen(true, -0.95, false), true);
-  assert.equal(isBasketOpen(true, -0.85, true), false);
+  for (const pitch of [.55, .16, 0, -.16, -.35, -.61, -.9, -1.06]) {
+    const trigger = carryThreshold(pitch);
+    assert.equal(isBasketOpen(false, pitch, trigger), false);
+    assert.equal(isBasketOpen(false, pitch - 46 * .0045, trigger), true);
+    assert.equal(isBasketOpen(true, trigger + .08, trigger), true);
+    assert.equal(isBasketOpen(true, trigger + .2, trigger), false);
+  }
+  assert.equal(isBasketOpen(false, -.56),false);
 });
 
 test("hand, rim and basket transfers stay clear in all sixteen slots", (t) => {
@@ -100,7 +103,7 @@ test("hand, rim and basket transfers stay clear in all sixteen slots", (t) => {
               0.03,
               1,
             );
-            assert.equal(down, pitch === -0.95);
+            assert.equal(down, pitch === -0.62);
             m.updateWorldMatrix(true, true);
             basket.updateWorldMatrix(true, true);
             local.copy(basket.matrixWorld).invert().multiply(m.matrixWorld);
@@ -137,7 +140,7 @@ test("hand, rim and basket transfers stay clear in all sixteen slots", (t) => {
         motion.update(0.016, 0, pos, -0.28, 0, 0, 0, 0);
         motion.transfer(m, held, new T.Vector3(), grip, "pick");
         tick(-0.28, 16);
-        tick(-0.95, i % 2 ? 1 : 21);
+        tick(-0.62, i % 2 ? 1 : 21);
         const point = new T.Vector3(
           ((i % 4) - 1.5) * 0.094,
           0.153,
@@ -145,10 +148,10 @@ test("hand, rim and basket transfers stay clear in all sixteen slots", (t) => {
         );
         const spin = new T.Quaternion().setFromEuler(new T.Euler(tilt, 0, 0));
         motion.transfer(m, basket, point, spin, "drop", scale);
-        tick(-0.95, 22);
+        tick(-0.62, 22);
         assert.ok(m.position.equals(point));
         motion.transfer(m, held, new T.Vector3(), grip, "pick");
-        tick(-0.95, 22);
+        tick(-0.62, 22);
         tick(-0.28, 22);
       }
       m.removeFromParent();

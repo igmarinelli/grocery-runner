@@ -4,7 +4,7 @@ import * as T from "three";
 import { free, review } from "./game/market-data.js";
 import { makeWetFloor, makeWetZone } from "./game/wet-floor.js";
 
-test("the wet floor moves between cold sections and charges once per sprint crossing", () => {
+test("the wet floor moves between cold sections and charges once per run, even after leaving and sprinting back", () => {
   const zone = makeWetZone(() => 0);
   let previous;
   for (let i = 0; i < 5; i++) {
@@ -23,14 +23,14 @@ test("the wet floor moves between cold sections and charges once per sprint cros
     assert.equal(step(0.15, 0.16, false), false);
     assert.equal(step(0.16, 0.18), false);
     assert.equal(step(0.18, -1.6), false);
-    assert.equal(step(-1.6, 1.6), true);
+    assert.equal(step(-1.6, 1.6), false);
     assert.equal(step(1.6, 0, false), false);
     assert.equal(step(0, 0), false);
-    assert.equal(step(0, 0.1), true);
+    assert.equal(step(0, 0.1), false);
   }
   assert.equal(
     review([], [], 10).score - review([], [], 10, { wetCrossings: 3 }).score,
-    30,
+    10,
   );
 });
 

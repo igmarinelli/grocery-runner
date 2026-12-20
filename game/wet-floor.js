@@ -32,26 +32,21 @@ export function makeWetZone(random = Math.random) {
   function step(x, z, toX, toZ, running) {
     const dx = toX - x,
       dz = toZ - z;
-    if (!dx && !dz) return false;
+    if (!running || penalized || (!dx && !dz)) return false;
     // Subsample fast frames so one stride across the edge still counts.
     const n = Math.ceil(Math.hypot(dx, dz) / 0.055);
-    let charge = false;
     for (let i = 1; i <= n; i++) {
       const u = x + (dx * i) / n - center[0],
         v = z + (dz * i) / n - center[1];
       const a = (u * cos - v * sin) / length,
         b = (u * sin + v * cos) / depth;
       const r = Math.hypot(a, b);
-      if (r > 1.3) {
-        penalized = false;
-        continue;
+      if (r <= 1.3 && r <= edge(Math.atan2(b, a))) {
+        penalized = true;
+        return true;
       }
-      const boundary = edge(Math.atan2(b, a));
-      if (r > boundary + 0.08) penalized = false;
-      else if (r <= boundary && running && !penalized)
-        charge = penalized = true;
     }
-    return charge;
+    return false;
   }
   return {
     reset,

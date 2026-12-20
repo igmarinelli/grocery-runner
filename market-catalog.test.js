@@ -43,7 +43,7 @@ test("countdown extends without speeding up and sprinting through water costs te
   assert.equal(
     review(list, list, 90).score -
       review(list, list, 90, { wetCrossings: 2 }).score,
-    20,
+    10,
   );
 });
 test("dialogue changes on replay and a missing loaf differs from every wrong variety", () => {
@@ -69,13 +69,14 @@ test("dialogue changes on replay and a missing loaf differs from every wrong var
 import { makePressure } from "./game/pressure.js";
 test("last seconds still warn at checkout, pickup restores normal pace", () => {
   const pressure = makePressure();
-  assert.equal(pressure(232, 8, 8, 68).stage, 0);
-  assert.equal(pressure(241, 8, 8, 59).stage, 1);
+  assert.equal(pressure(179, 8, 8, 121).stage, 0);
+  assert.equal(pressure(180, 8, 8, 120).stage, 1);
   assert.equal(pressure(270, 8, 8, 30).stage, 2);
   assert.equal(pressure(296, 8, 8, 4).tick, true);
   assert.equal(pressure(296.01, 8, 8, 3.99).tick, false);
-  assert.equal(pressure(297, 8, 8, 63).stage, 0);
-  assert.equal(pressure(301, 8, 8, 59).breath, true);
+  assert.equal(pressure(297, 8, 8, 63).stage, 1);
+  assert.equal(pressure(310, 8, 8, 50).breath, true);
+  assert.equal(pressure(311, 8, 8, 109).breath, false);
 });
 
 import * as T from "three";

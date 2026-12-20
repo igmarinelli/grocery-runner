@@ -30,6 +30,15 @@ This is the single handoff for this game and the starting checklist for a second
 * Commit each coherent working step, push it to GitHub and verify the remote hash. Keep this page current at decision changes. Separate working features from plans. Record remaining gaps and evidence for the next checkpoint. Preserve tested history.
 * Keep standalone HTML local. Use a Cloudflare Worker and D1 for shared results. A temporary Quick Tunnel can expose a release preview against a test database. Keep debugging endpoints, administrative tools and private files out of the preview. The public code ships with fallback speech.
 
+## What to reuse from the market build
+
+* Reproduce a playable checkpoint with Node 22+, `npm ci`, `npm test` and `npm run market`. Open `dist/Market-run.html` for offline play. Use `npm run dev` for local Worker and D1 integration. See the [README](../README.md) for the other builds.
+* A store with 36 displays and 161 varieties produced 7,387 physical units. Keep a stable ID for each one. The raycast, highlight, basket and return operation must all name the same ID. Check two identical products next to each other. Use physical fixtures for walking collisions.
+* Measure visibility in screen space as well as world space. An arrow on walkable floor can still be hidden behind a prompt or basket. Review the normal starting camera, low shelves and a full basket. Test exiting through every rim edge. A mild look down must leave the shelf accessible.
+* Track the highest number of completed requests. Stowing and removing the same item must not reset urgency. The current cues start after 13 and 25 seconds without progress. Stop ticking once the list is complete.
+* Let desktop clients fetch the full-resolution textures concurrently with the script. Check actual network requests on both desktop and mobile. Time the race independently of frame rate. After payment, limit animation time per frame so a shader compilation delay cannot swallow the kitchen reveal.
+* A clean source checkout and the developer build differ in recorded speech. Build both. Use a remote browser for input, screenshots and request counts. Software rendering validates interactions but cannot establish performance on a player’s GPU.
+
 ## Open work to carry forward
 
 Verify the real floor plan, tune scoring against measured runs, check performance on target hardware and audit public score validation before competitive launch. Wet-floor spills, surprise additions, collectible bonuses and a larger licensed product library remain design ideas until tested. Revisit those only after the core shopping loop feels good.

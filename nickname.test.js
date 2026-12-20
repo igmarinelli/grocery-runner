@@ -41,11 +41,9 @@ test("players can rename without losing records or claiming another player's nam
   if (!sqlite) return t.skip("Requires Node with built-in SQLite");
   const db = new sqlite.DatabaseSync(":memory:");
   t.after(() => db.close());
-  db.exec(readFileSync(new URL("./api/schema.sql", import.meta.url), "utf8"));
-  db.exec("UPDATE rivals SET ms=440000 WHERE nickname='SlowKiwi'");
   const schema = readFileSync(new URL("./api/schema.sql", import.meta.url), "utf8");
   db.exec(schema);
-  const seeded = () => db.prepare("SELECT * FROM rivals ORDER BY size, slot").all();
+  const seeded = () => db.prepare("SELECT * FROM starter_scores ORDER BY size, nickname").all();
   const targets = seeded();
   assert.equal(targets.length, 25);
   assert.ok(targets.every(t => t.ms > 0 && t.ms < 420000));
@@ -79,6 +77,8 @@ test("players can rename without losing records or claiming another player's nam
 
   assert.equal((await list({ nickname: "!" })).status, 400);
   assert.equal(users().length, 0);
+  assert.equal(attempts().length, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM challenges").get().n, 0);
   const a = await list({ nickname: "  YesDear  " });
   const token = cookie(a);
   const first = await a.json();
@@ -119,9 +119,12 @@ test("players can rename without losing records or claiming another player's nam
     new Request(origin + "/api/board?size=" + first.items.length),
     { DB },
   );
-  assert.deepEqual((await board.json()).rows, [
+  const numeric = (await board.json()).rows;
+  assert.equal(numeric.length, 6);
+  assert.deepEqual(numeric.filter(row => !row.seeded), [
     {
       nickname: "HubbyExpress",
+      place: 1, total: 6, seededTotal: 5, seeded: 0, mine: 0,
       points: 1010,
       ms: 43000,
       size: first.items.length,
@@ -162,7 +165,7 @@ test("players can rename without losing records or claiming another player's nam
   const order = attempt.items.map(n => goods.find(p => p.name === n));
   assert.equal(win.points, basketPoints(order, order) + win.bonus - 25);
   assert.equal(win.global.place, 1);
-  assert.equal(win.global.total, 1);
+  assert.equal(win.global.total, 6);
   assert.equal(win.challenge, "/challenge/" + attempt.id);
   const env = {
     DB,
@@ -207,13 +210,13 @@ test("players can rename without losing records or claiming another player's nam
     }),
     env,
   );
-  const { rows, rivals } = await ranked.json();
-  assert.equal(rows[0].total, 1);
-  assert.equal(rivals.length, 5);
-  assert.equal(new Set(rivals.map(r=>r.nickname)).size, rivals.length);
-  assert.ok(rivals.every(r=>r.rival && r.ms<420000 && !r.place));
-  assert.ok(rivals.every((r,i)=>!i || r.points<=rivals[i-1].points));
-  assert.equal(rows.length, 1);
+  const { rows } = await ranked.json();
+  assert.equal(rows[0].total, 6);
+  assert.deepEqual(rows.slice(1).map(r=>[r.nickname,r.points]), [
+    ["RocketPear",917],["SalsaSam",678],["BeanThere",508],["LoafCoach",430],["SlowKiwi",425]
+  ]);
+  assert.ok(rows.slice(1).every(r=>r.seeded && !r.mine));
+  assert.equal(rows[0].seeded, 0);
   assert.equal(rows[0].mine, 1);
   assert.equal(rows[0].nickname, "NewAlias");
   assert.equal((await finish(2)).status, 400);
@@ -324,10 +327,38 @@ test("tier leaderboards group historical lengths before choosing each player's b
     ["global",[11,8]],["quick",[8,9]],["weekly",[11]],["haul",[12]],
   ]) {
     const response=await worker.fetch(new Request("https://runner.test/api/board?size="+tier),{DB});
-    const {rows,rivals}=await response.json();
-    assert.deepEqual(rows.map(row=>row.size),expected);
-    assert.ok(rows.every((r,i)=>r.place===i+1&&r.total===expected.length));
-    assert.equal(new Set(rivals.map(row=>row.nickname)).size,5);
-    assert.ok(rivals.every(r=>tier==="global" || (r.size===12?"haul":r.size<10?"quick":"weekly")===tier));
+    const {rows}=await response.json();
+    assert.deepEqual(rows.filter(r=>!r.seeded).map(row=>row.size),expected);
+    assert.ok(rows.every((r,i)=>r.place===i+1&&r.total===expected.length+5));
+    assert.equal(new Set(rows.map(row=>row.nickname)).size,rows.length);
+    assert.deepEqual(rows.filter(r=>r.seeded).map(r=>r.points),
+      tier==="quick"?[883,648,461,381,358]:tier==="weekly"?[892,672,492,415,398]:[917,678,508,430,425]);
+    assert.ok(rows.every((r,i)=>!i || r.points<=rows[i-1].points));
+    assert.ok(rows.every(r=>tier==="global" || (r.size===12?"haul":r.size<10?"quick":"weekly")===tier));
   }
+  db.exec("UPDATE players SET nickname='rocketPEAR' WHERE id='2'");
+  const board = async () => (await (await worker.fetch(
+    new Request("https://runner.test/api/board?size=global"),{DB})).json()).rows;
+  const combined = await board();
+  assert.equal(combined.length,6);
+  assert.equal(combined[1].seededTotal,4);
+  assert.equal(combined[1].nickname,"rocketPEAR");
+  assert.equal(combined[1].seeded,0);
+  assert.equal(combined[1].points,780);
+  const player="12345678-1111-2222-3333-012345678901";
+  const add=db.prepare("INSERT INTO players(id,nickname) VALUES (?,?)");
+  for(let i=0;i<20;i++){
+    add.run("p"+i,"Racer"+i);
+    insert.run("q"+i,"p"+i,990,78000+i,8);
+  }
+  add.run(player,"LastRunner");
+  insert.run("last",player,1,145000,12);
+  assert.equal((await board()).length,20);
+  const { rows }=await (await worker.fetch(new Request("https://runner.test/api/board?size=global",{
+    headers:{cookie:"runner="+player}
+  }),{DB})).json();
+  assert.equal(rows.length,21);
+  assert.equal(rows.at(-1).seededTotal,4);
+  assert.equal(rows.at(-1).place,27);
+  assert.equal(rows.at(-1).mine,1);
 });

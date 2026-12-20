@@ -10,20 +10,42 @@ CREATE INDEX IF NOT EXISTS by_score ON attempts(size,points DESC,ms,finished);
 CREATE INDEX IF NOT EXISTS by_age ON attempts(created);
 CREATE INDEX IF NOT EXISTS by_player ON attempts(player,created);
 
--- Stable practice targets. No player identities or completed runs are invented.
-CREATE TABLE IF NOT EXISTS rivals (
-  size INTEGER NOT NULL, slot INTEGER NOT NULL, nickname TEXT NOT NULL, ms INTEGER NOT NULL,
-  PRIMARY KEY(size,slot)
+-- Approved starter results are leaderboard benchmarks only. Keep them out of
+-- player identities, attempt analytics and shareable challenge snapshots.
+CREATE TABLE IF NOT EXISTS starter_scores (
+  nickname TEXT COLLATE NOCASE NOT NULL,
+  size INTEGER NOT NULL CHECK(size BETWEEN 8 AND 12),
+  ms INTEGER NOT NULL CHECK(ms > 0 AND ms < 420000),
+  points INTEGER NOT NULL,
+  PRIMARY KEY(nickname,size)
 );
-WITH sizes(n) AS (VALUES(8),(9),(10),(11),(12)),
-slots(i,name,pace) AS (VALUES (1,'RocketPear',13),(2,'SalsaSam',19),(3,'BeanThere',31),(4,'LoafCoach',44),(5,'SlowKiwi',50))
-INSERT OR IGNORE INTO rivals(size,slot,nickname,ms)
-SELECT n,i,name,min(410000, round((31+n*4.9)*pace*100)) + abs(random()%3900) FROM sizes CROSS JOIN slots;
-
--- Repair only impossible legacy practice times. Reruns preserve all valid times.
-UPDATE rivals
-SET ms=min(410000, round((31+size*4.9)*5000)) + abs(random()%3900)
-WHERE slot=5 AND nickname='SlowKiwi' AND ms>=420000;
+INSERT INTO starter_scores(nickname,size,ms,points) VALUES
+  ('RocketPear',8,95015,865),
+  ('RocketPear',9,100011,883),
+  ('RocketPear',10,106477,889),
+  ('RocketPear',11,113405,892),
+  ('RocketPear',12,116979,917),
+  ('SalsaSam',8,134420,641),
+  ('SalsaSam',9,144883,648),
+  ('SalsaSam',10,152756,664),
+  ('SalsaSam',11,163088,672),
+  ('SalsaSam',12,174097,678),
+  ('BeanThere',8,220904,446),
+  ('BeanThere',9,235970,461),
+  ('BeanThere',10,251054,476),
+  ('BeanThere',11,265287,492),
+  ('BeanThere',12,279165,508),
+  ('LoafCoach',8,311912,363),
+  ('LoafCoach',9,331474,381),
+  ('LoafCoach',10,353114,398),
+  ('LoafCoach',11,373634,415),
+  ('LoafCoach',12,397768,430),
+  ('SlowKiwi',8,352328,342),
+  ('SlowKiwi',9,377533,358),
+  ('SlowKiwi',10,401926,375),
+  ('SlowKiwi',11,410792,398),
+  ('SlowKiwi',12,410336,425)
+ON CONFLICT(nickname,size) DO NOTHING;
 
 -- A challenge is a snapshot of the winner's public name at payment.
 -- Never put the player cookie, shopping list or a failed attempt on a card.

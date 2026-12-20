@@ -1,8 +1,7 @@
-import { runs, bestByName } from "../game/difficulty.js";
+import { runs } from "../game/difficulty.js";
 import { challenge } from "./challenge.js";
 import { remainingSeconds } from "../game/clock.js";
 import { randomNickname, validateNickname } from "../game/nickname.js";
-import { practiceRows } from "../game/rivals.js";
 import { goods, makeList, review } from "../game/market-data.js";
 function reply(body, status = 200, headers = {}) {
   return Response.json(body, {
@@ -22,34 +21,34 @@ export default {
     const token = req.headers
       .get("cookie")
       ?.match(/(?:^|; *)runner=([a-f0-9-]{36})(?:;|$)/)?.[1];
-    // One ranked result per player, across every list size. Include the
-    // requesting player's row even if it is outside the first page.
+    // Filter by category before choosing each best score. A player with a
+    // qualifying win always owns their name, even if a starter scored higher.
     const rankedBoard = async (min = 8, max = 12) =>
       (
         await db(
           `
-      WITH runs AS (
-        SELECT player,points,ms,size,finished,
-          ROW_NUMBER() OVER(PARTITION BY player ORDER BY points DESC,ms,finished,id) AS choice
-        FROM attempts WHERE points IS NOT NULL AND size BETWEEN ? AND ?
+      WITH candidates AS (
+        SELECT p.nickname,a.player,a.points,a.ms,a.size,a.finished,a.id,0 AS seeded
+        FROM attempts a JOIN players p ON p.id=a.player
+        WHERE a.points IS NOT NULL AND a.size BETWEEN ? AND ?
+        UNION ALL
+        SELECT nickname,NULL,points,ms,size,NULL,NULL,1
+        FROM starter_scores WHERE size BETWEEN ? AND ?
+      ), best AS (
+        SELECT *,ROW_NUMBER() OVER(
+          PARTITION BY nickname COLLATE NOCASE
+          ORDER BY seeded,points DESC,ms,finished,id,size
+        ) AS choice FROM candidates
       ), ranked AS (
-        SELECT *,COUNT(*) OVER() AS total,
-          ROW_NUMBER() OVER(ORDER BY points DESC,ms,finished,player) AS place
-        FROM runs WHERE choice=1
+        SELECT *,COUNT(*) OVER() AS total,SUM(seeded) OVER() AS seededTotal,
+          ROW_NUMBER() OVER(ORDER BY points DESC,ms,seeded,finished,player,nickname) AS place
+        FROM best WHERE choice=1
       )
-      SELECT nickname,points,ms,size,place,total,player=? AS mine
-      FROM ranked JOIN players ON player=players.id
-      WHERE place<=20 OR player=? ORDER BY place`,
-          min, max,
+      SELECT nickname,points,ms,size,place,total,seededTotal,seeded,COALESCE(player=?,0) AS mine
+      FROM ranked WHERE place<=20 OR player=? ORDER BY place`,
+          min, max, min, max,
           token ?? "",
           token ?? "",
-        ).all()
-      ).results;
-    const board = async (size) =>
-      (
-        await db(
-          "SELECT nickname,points,ms,size FROM attempts JOIN players ON attempts.player=players.id WHERE points IS NOT NULL AND size=? ORDER BY points DESC,ms,finished LIMIT 20",
-          size,
         ).all()
       ).results;
     const path = u.pathname;
@@ -58,31 +57,12 @@ export default {
       const run = runs.find(r => r.id === tier);
       if (tier === "global" || run) {
         const sizes = run?.sizes ?? [8, 9, 10, 11, 12];
-        const min = sizes[0], max = sizes.at(-1);
-        const rows = await rankedBoard(min, max);
-        if (rows.length >= 5) return reply({ rows, rivals: [] });
-        const targets = await db(
-          "SELECT nickname, ms, size FROM rivals WHERE size BETWEEN ? AND ?",
-          min, max,
-        ).all();
-        const rivals = bestByName(targets.results.flatMap(t => practiceRows(t.size, [t])));
-        return reply({ rows, rivals: rivals.slice(0, 5) });
+        return reply({ rows: await rankedBoard(sizes[0], sizes.at(-1)) });
       }
       // Keep old numeric URLs available to already-open builds.
-      const size = Number(u.searchParams.get("size"));
+      const size = Number(tier);
       if (!Number.isInteger(size) || size < 8 || size > 12) return bad();
-      const rows = await board(size);
-      const targets =
-        rows.length < 5
-          ? (
-              await db(
-                "SELECT nickname, ms FROM rivals WHERE size=? ORDER BY slot LIMIT ?",
-                size,
-                5 - rows.length,
-              ).all()
-            ).results
-          : [];
-      return reply({ rows, rivals: practiceRows(size, targets) });
+      return reply({ rows: await rankedBoard(size, size) });
     }
     if (
       req.method !== "POST" ||

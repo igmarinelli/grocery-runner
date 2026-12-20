@@ -52,28 +52,31 @@ export function scoreboard(ui, format, read, save) {
   function local(size) {
     return read("scores" + size, []);
   }
-  function draw(rows, hosted, rivals) {
+  function draw(rows, hosted) {
     const run = runs.find(r => r.id === display);
-    if (!hosted && rows.length < 5) {
+    if (!hosted) {
       const targets = (run?.sizes ?? [8,9,10,11,12]).flatMap(size => {
         const key = "rivals" + size;
         const saved = read(key, null) ?? localRivals(size);
         save(key, saved);
         return practiceRows(size, saved);
       });
-      rivals = bestByName(targets).slice(0,5);
+      const names = new Set(rows.map(r => r.nickname.toLowerCase()));
+      rows = bestByName([...rows, ...targets.filter(t => !names.has(t.nickname.toLowerCase()))]);
     }
     const count = rows[0]?.total ?? rows.length;
+    const seeded = rows[0]?.seededTotal ?? rows.filter(r => r.rival || r.seeded).length;
     table.querySelector("small").textContent =
       (hosted ? "Public" : "This browser") + "  /  " +
       (run ? itemRange(run) : "Global") + "  /  " +
-      count + (count === 1 ? " ranked player" : " ranked players");
+      count + (count === 1 ? " score" : " scores") +
+      (seeded ? " · " + seeded + " seeded" : "");
     const host = table.querySelector(".scores");
     host.replaceChildren();
 
-    if (!rows.length && !rivals?.length)
+    if (!rows.length)
       host.textContent = "No ranked runs yet.";
-    rows.forEach((s, i) => {
+    rows.slice(0, hosted ? rows.length : 20).forEach((s, i) => {
       const row = document.createElement("div");
       for (const value of [
         s.place ?? i + 1,
@@ -85,25 +88,10 @@ export function scoreboard(ui, format, read, save) {
         el.textContent = value;
         row.append(el);
       }
-      if (s.mine || s.nickname === (hosted ? publicIdentity : identity))
+      if (!s.seeded && !s.rival && (s.mine || s.nickname === (hosted ? publicIdentity : identity)))
         row.className = "mine";
       host.append(row);
     });
-    if (rivals?.length) {
-      const heading = document.createElement("small");
-      heading.textContent = "Practice rivals · Computer scores";
-      host.append(heading);
-      rivals.forEach(({ nickname, ms, points }) => {
-        const row = document.createElement("div");
-        row.className = "rival";
-        for (const t of ["◆", nickname, format(ms / 1000), points + " pts"]) {
-          const el = document.createElement("span");
-          el.textContent = t;
-          row.append(el);
-        }
-        host.append(row);
-      });
-    }
   }
   async function show(value) {
     const run = typeof value === "number" ? runForSize(value) : runs.find(r=>r.id===value);
@@ -115,11 +103,11 @@ export function scoreboard(ui, format, read, save) {
     }
     if (!table.open) table.showModal();
     const localRows = (run?.sizes ?? [8,9,10,11,12]).flatMap(size => local(size));
-    draw(bestByName(localRows).slice(0,20), false);
+    draw(bestByName(localRows), false);
     if (online)
       try {
-        const { rows, rivals } = await api("board?size=" + tier);
-        if (display === tier) draw(rows, true, rivals);
+        const { rows } = await api("board?size=" + tier);
+        if (display === tier) draw(rows, true);
       } catch {}
   }
   for (const { id, title } of [{ id: "global", title: "Global" }, ...runs]) {

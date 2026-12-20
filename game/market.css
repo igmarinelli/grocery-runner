@@ -335,10 +335,6 @@ body:has(#hud[hidden]):not(:has(#dialog.conversation:not([hidden]))) #chatter {
 #unpack div {position:absolute;top:5%;left:5%;font:italic 800 clamp(26px,4.6vw,65px)/1 Race;text-transform:uppercase;text-shadow:0 3px 14px #0006}
 #unpack span {position:absolute;bottom:6%;left:50%;transform:translateX(-50%);white-space:nowrap;font:bold 17px DM;background:#09251ff0;padding:12px 20px;border-left:4px solid var(--accent)}
 #unpack button {pointer-events:auto;position:absolute;right:4%;top:5%;width:auto;min-height:0;padding:10px 16px;color:white;background:#0b211dc9;font:700 14px DM;text-transform:none}
-.scores small{margin:16px 0 4px;color:#dfc797}
-.scores .rival{color:#efeadf}
-.scores .rival span:first-child{color:#e5cc98}
-
 .market #course { display:none }
 .market #profile {width:clamp(298px,26vw,375px);margin:clamp(12px,2.4vh,24px) 0 17px}
 .market #profile label,#loadStep,#loadValue {display:block;text-transform:uppercase;letter-spacing:1.55px;font:850 11px/1.3 DM;color:#e3e5d7}

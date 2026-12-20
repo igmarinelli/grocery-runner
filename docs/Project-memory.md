@@ -1,0 +1,35 @@
+# Grocery Runner · project memory
+
+This is the single handoff for this game and the starting checklist for a second one. The [repository copy](https://github.com/igmarinelli/grocery-runner/blob/main/docs/Project-memory.md) and Wiki Home should match. Keep decisions here, technical detail in the [build plan](https://github.com/igmarinelli/grocery-runner/blob/main/docs/plan.md), and implementation history in [commits](https://github.com/igmarinelli/grocery-runner/commits/main). Later explicit decisions supersede early brainstorms.
+
+## The game we chose
+
+“I turned my weekend grocery run into a browser race.” Run a solo time trial through Holy Foods, Lincoln Park. Knowing where the shelves are should matter. The player gets a list from his wife, races the clock and discovers what he got wrong when she unpacks. The joke works best when the player was genuinely confident at checkout.
+
+* Compete through persistent scores and personal bests. Live multiplayer, remote avatars, player limits, queues and inactivity eviction were dropped. Populate the store with believable shoppers and workers whose routes or dialogue vary. Keep people solid and aisles passable.
+* Desktop browser first. On mobile offer “Open on Desktop” and a copy link before loading 3D assets. Use a confident, athletic title treatment, warm lighting, deep green, cream and lime. Keep the phone, timer and list legible over a busy store. Show loading progress where the runner will appear. Use the same identity for the favicon and share thumbnail.
+* One stable layout first. Use real stores for department order, fixture dimensions, sight lines and navigation. The current Lincoln Park layout is an interpretation. A dated survey is still needed before claiming accuracy. Verify from above, from eye level and by walking routes in both directions. Only visible physical obstacles should block movement.
+* Quality bar for people comes from the approved character sheets. Husband has swept brown hair, an olive jacket and blue shirt. Wife has round glasses, brown hair, cream knit and navy cardigan. Check the neck and collar, fingers, phone logo, speech, blinking and expressions in motion. Give staff the same care. Preserve reference privacy.
+
+## Interaction contract
+
+1. Choose a nickname or shuffle a playful suggestion. Play triggers the first chime and Wife’s list. Start run starts timing. Keep sound opt-in, with captions and mute. Use low store chatter, footsteps and material-specific handling sounds. Avoid overlapping lines.
+2. Generate 8–12 groceries with at most 70% family overlap with the previous run. Rotate categories and variants. Always include bread and steak without naming the variety. Use everyday names like canned peas. Any corn qualifies. A milk percentage may be explicit.
+3. Move with WASD, sprint with Shift, point with the mouse. Keep crouch and jump available without cluttering the start screen. Highlight only the exact 3D unit under the reticle, even inside cold cases. E picks up, packs, retrieves or returns. R operates glass doors. Preserve the identity and original position of each unit. A shelf-sized highlight is a bug.
+4. Looking deliberately down opens a fixed-size basket with individually selectable, smaller groceries. No basket key. Release pointer lock and let the cursor leave over any rim. Give 25 provisional points at packing, undo on retrieval and defer judgment until home.
+5. Offer subtle floor cues toward up to three nearby outstanding requests. Brightness hints at distance. Keep the map local. Increase clock pressure when progress stalls. Texting via F opens the conversation with Wife. Charge for the sent question only, 5 for apples and 10 for steak or bread. Close immediately and answer by notification.
+6. Keep the butcher choice, four staffed lane options and closed self-checkout. Decide on a bag before Pay. Payment stops time. Include optional flowers, candles and refrigerated alcohol. Gifts net zero. Alcohol triggers ID. Apply deductions and reveal wrong products at home, then show scores, replay and a discreet [Aislewise](https://aislewise.igma.app/) link.
+7. Compare valid runs by list length. Mark practice scores clearly. Keep invalid runs off the ranked board. Aim for roughly 500 points for an ordinary run and above 1,000 for mastery. Benchmark efficient, typical and slow routes and collect human results before claiming percentiles.
+
+## Working rules for this and the next game
+
+* Storyboard the decisive shots before spending on renders. Prove a single finished interaction from title to retry before scaling the catalogue. Review any proposed simplification with the owner before changing fidelity or interaction detail.
+* Use Three.js for the browser, Blender for source models and GLB for delivery. Test the exported materials and lighting in the game. Use shared meshes and textures with distinct selectable units. Build collision, pathfinding and guidance from the same fixtures.
+* Work in parallel on independent areas. Use local tools for iteration and time-limited remote compute for heavy, parallel jobs. Check cost and shutdown, then verify removal. Cache licensed dialogue ahead of play. Keep credentials, private photos and restricted audio outside the public repo.
+* Test in an isolated muted browser away from the owner’s desktop. Never move their mouse or play audio on their machine. Capture and personally inspect the actual build at loading, start, interaction, checkout and verdict. Fix issues and recapture. Report untested states. Review anatomy, motion, color, lighting, textures, labels, clipping, HUD readability and playability.
+* Commit each coherent working step, push it to GitHub and verify the remote hash. Keep this page current at decision changes. Separate working features from plans. Record remaining gaps and evidence for the next checkpoint. Preserve tested history.
+* Keep standalone HTML local. Use a Cloudflare Worker and D1 for shared results. A temporary Quick Tunnel can expose a release preview against a test database. Keep debugging endpoints, administrative tools and private files out of the preview. The public code ships with fallback speech.
+
+## Open work to carry forward
+
+Verify the real floor plan, tune scoring against measured runs, check performance on target hardware and audit public score validation before competitive launch. Wet-floor spills, surprise additions, collectible bonuses and a larger licensed product library remain design ideas until tested. Revisit those only after the core shopping loop feels good.

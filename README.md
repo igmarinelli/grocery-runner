@@ -4,7 +4,29 @@ I turned my weekend grocery run into a browser race. There’s just one catch. M
 
 ![Holy Foods bakery material study made in Blender](frames/bakery.png)
 
-**Preproduction** · [Read the game and engineering plan](docs/plan.md). This repository contains an interactive storyboard, an editable Blender scene generator, route calculations and multiplayer experiments. The first solo bakery run is playable offline. A full supermarket, live rooms and hosted records are future work.
+**Playable solo prototype** · [Project memory](docs/Project-memory.md) · [Game and engineering plan](docs/plan.md) · [Generated art and prompts](docs/art-prompts.md)
+
+## Play the market
+
+With Node 22 or later, run `npm ci` and `npm run market`. Open **dist/Market-run.html** directly in desktop Chrome. This self-contained build uses WebGL 2 and local storage. The market is a compact fictional layout inspired by Lincoln Park. The storyboard's route study is a separate, larger sketch.
+
+Choose a nickname or shuffle a suggestion. Press Play to receive the list, then Start run to race. There are 36 displays with 161 varieties and 8–12 requests per run. Bread and steak are always on the list. Their varieties stay hidden until the kitchen verdict unless you ask. F opens the conversation for free. Send a question for 5 points about apples or 10 for other clues.
+
+Move with WASD, hold Shift to sprint and aim with the mouse. R opens or closes cold cases. E takes the exact highlighted item. Look deliberately down and press E to pack it for 25 provisional points. Move the pointer across the basket and press E to retrieve an item. Move past the rim to look up, aim at its display and press E to return it. The basket holds 16 items. Answer the bag question, then pay to stop the clock. Each list length has its own local best time for correct runs.
+
+Both long sides of each grocery aisle and the end displays have individual stock. The scenery on high rear shelves behind counters is decorative. Staff and shoppers use animated expressions. Sunny restocks a shelf near Wellness. Joy serves all four registers. The game uses Web Audio, captions and browser speech when recorded lines are unavailable. M toggles mute. The kitchen uses a short animated sequence. See the [project memory](docs/Project-memory.md) for what still needs work.
+
+To edit the staff models, run `blender -b --factory-startup --python-exit-code 1 --python art/staff.py -- dist/art`. Open **dist/art/Staff.blend**. The exporter updates **game/assets/Staff.glb**. The produce sign uses `blender -b --factory-startup --python-exit-code 1 --python art/orchard.py -- game/assets/Orchard.jpg large`. Add `gpu` for NVIDIA Cycles.
+
+## Compare solo scores
+
+Run `npm run dev` to build the hosted version, initialize local D1 and start Wrangler. Open its localhost URL. Use Leaderboard from the title or receipt to browse the top 20 correct runs for each list length. Guests can accept a generated name or choose their own. Practice targets are marked. Local HTML never posts scores. The hosted version submits completed attempts under the guest nickname and shows the server time alongside the local result. Restarting a list puts it in local practice mode.
+
+The server checks the issued list, counts each run once and calculates the time and score. This is a casual board. Basket contents and penalty events come from the client. A determined client could falsify them. See [the plan](docs/plan.md) for additional validation. There is no live multiplayer service. The original socket experiments are historical and excluded from the game build.
+
+For a new Cloudflare account deployment, sign in with Wrangler, create a D1 database named `grocery-runner-scores` and replace the local database ID in the deployment config. Run `npx wrangler d1 execute grocery-runner-scores --remote --file api/schema.sql`, then `npm run site` and `npx wrangler deploy`. The shipped config uses a development ID. An authenticated deployment is required for public access.
+
+For a local two-browser integration check, initialize local D1 and run `node game/build.mjs --market --site --audit`. Serve that directory with `npx wrangler dev --local --assets dist/site-test --port 8798` and run `MARKET_URL=http://127.0.0.1:8798 node game/walk.mjs`. The audit includes camera controls for testing. Production assets always go in `dist/site`.
 
 ## Play the bakery
 
@@ -26,15 +48,19 @@ Use Node 22 or later. Run `npm ci`, then `npm run build`. Open **dist/index.html
 
 | Command | Scope |
 |---|---|
-| `npm test` | Route, receipt, public pose, visibility and idle timeout tests |
+| `npm run marketcheck` | Check individual target visibility, four shelf sides, two identical packs, retrieval and returns, 16 basket slots, all lanes and both verdicts in Chrome |
+| `npm run walk` | Complete a generated run with a keyboard and mouse agent. It knows the answers and reads its pose in the separate audit build. |
+| `node game/perf.mjs --market` | Sample frame times after building the release market on Mac |
+| `npm test` | Controlled list generation, route and receipt tests |
 | `npm run review` | Build and test both endings, map and narrow layouts in installed Chrome |
 | `npm run bench` | Compute the shortest walk and compare scripted alternatives |
-| `npm run room -- 16` | Five-second local WebSocket experiment with 16 simulated clients and up to seven rivals per stream |
 | `npm run frames` | Rebuild optional early Three.js staging frames in Chrome. These are geometry studies only. |
+
+Set `REVIEW_DIR` to an existing folder to capture browser screenshots during market checks. The audit builds at **dist/test-market.html** and **dist/site-test** contain camera positioning and stock inspection helpers.
 
 ## Opening and sound
 
-The bakery build loads the finished Runner.glb. No Blender installation or private files are needed to play. The editable model generator in art/runner.py requires the original 2720 × 1530 design sheet at private/references/husband.jpeg. Run `blender -b --factory-startup --python-exit-code 1 --python art/runner.py -- dist/art` to regenerate the GLB and an editable Runner.blend. Press Space in Blender to preview the four-second pose loop. The head, arm and basket have separate pivots. A full walking rig and facial performance remain future work.
+The bakery build loads the finished Runner.glb. No Blender installation or private files are needed to play. The editable model generator in art/runner.py requires the original 2720 × 1530 design sheet at private/references/husband.jpeg. Run `blender -b --factory-startup --python-exit-code 1 --python art/runner.py -- dist/art` to regenerate the GLB and an editable Runner.blend. Press Space in Blender to preview the four-second pose loop. The head, arm and basket have separate pivots. The game layers facial expressions onto the opening pose. A full walking rig remains future work.
 
 Run `node art/brand.mjs` to rebuild the vector wordmark and favicon. The game synthesizes the notification, store murmur, distant scanner, footsteps and item sounds locally with Web Audio. No voice service or sample downloads are needed.
 
@@ -44,4 +70,4 @@ With Blender 5.2 LTS on the path, run `blender -b --factory-startup --python-exi
 
 ## Credits and distribution
 
-Original source code is under [MIT](LICENSE). The generated storyboard sheets in frames/store.png and frames/home.png are visual references created using OpenAI image generation and supplied character designs. They are separate from the software license. The Blender study is generated from the included Python source. The offline viewer includes DM Sans. The playable build also includes Barlow Condensed. Both fonts ship with their SIL Open Font Licenses. No affiliation with any grocery chain. Source character sheets, service credentials and proprietary audio stay outside Git.
+Original source code is under [MIT](LICENSE). The generated artwork listed in [the art notes](docs/art-prompts.md) and the storyboard sheets in frames/store.png and frames/home.png are visual references created using OpenAI image generation and supplied character designs. They are separate from the software license. The Blender study is generated from the included Python source. The offline viewer includes DM Sans. The playable build also includes Barlow Condensed. Both fonts ship with their SIL Open Font Licenses. No affiliation with any grocery chain. Source character sheets, service credentials and proprietary audio stay outside Git.

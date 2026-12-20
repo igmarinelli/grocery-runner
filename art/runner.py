@@ -17,7 +17,11 @@ ref.pixels.foreach_get(data)
 pixels=data.reshape(1530,2720,4)[::-1]
 def sample(x,y):
     # The reference is sampled only while authoring. No sheet is embedded.
-    return tuple(pixels[int(y),int(x),:3]**2.2)+(1.,)
+    i,j=int(x),int(y)
+    fx,fy=x-i,y-j
+    a=pixels[j,i,:3]*(1-fx)+pixels[j,i+1,:3]*fx
+    d=pixels[j+1,i,:3]*(1-fx)+pixels[j+1,i+1,:3]*fx
+    return tuple(((1-fy)*a+fy*d)**2.2)+(1.,)
 def obj(name,d=None,p=None,loc=(0,0,0)):
     ob=b.data.objects.new(name,d);sc.collection.objects.link(ob)
     ob.parent=p;ob.location=loc
@@ -148,13 +152,13 @@ def tube(g,path,m,sub=1,n=18):
     f.extend([tuple(reversed(range(n))),tuple(range(len(v)-n,len(v)))])
     return geometry('Sleeve' if sleeve else m.name,v,f,paint if sleeve else m,g,colors=cols if sleeve else None,sub=sub)
 # Face loops. X and Y in portrait pixels, depth in millimetres.
-profile=[(113,6,6),(123,46,54),(145,73,78),(178,86,95),(205,88,103),(232,85,101),(260,82,102),(286,78,100),(309,74,96),(326,68,92),(340,56,87),(355,37,77),(364,22,65),(368,4,54)]
+profile=[(113,6,6),(123,46,54),(145,73,78),(178,86,95),(205,88,103),(232,85,101),(260,82,102),(286,78,100),(309,74,96),(326,68,92),(340,57,87),(355,51,72),(364,49,60),(371,48,53),(378,48,51)]
 def gauss(x,y,cx,cy,dx,dy):
     return exp(-((x-cx)/dx)**2-((y-cy)/dy)**2)
 def face():
     v=[];f=[];cols=[];n=232
     for j in range(188):
-        y=114+j*253/187
+        y=114+j*264/187
         w,depth=(float(np.interp(y,[p[0] for p in profile],[p[k] for p in profile])) for k in (1,2))
         for i in range(n):
             t=2*pi*i/n;ct=cos(t);x=w*sin(t);a=abs(x)
@@ -163,14 +167,22 @@ def face():
                 h+=24*gauss(a,y,0,282,17,14)+15*gauss(a,y,0,256,13,38)
                 h+=7*gauss(a,y,15,286,9,7)+7*gauss(a,y,0,315,38,10)+11*gauss(a,y,0,344,30,18)
                 h+=5*gauss(a,y,42,266,25,24)-4*gauss(a,y,38,237,17,17)+4*gauss(a,y,39,204,23,11)
-            c=sample(2057+x*.987,min(363,y))
+            # Roll the jaw into the shadow on the upper throat.
+            if y>330:
+                h+=ct*(9*gauss(a,y,0,355,28,12)-7*gauss(a,y,0,375,20,11))
+            c=sample(2057+x*.987,min(378,y))
             if ct<-.01:c=hair.diffuse_color if y<302 else skin.diffuse_color
-            v.append((x*.00115,-.015-h*.00111,1.481+(367-y)*.00115))
+            # Keep the samples just inside the original silhouette. The last
+            # neck ring and the open Oxford collar use this same portrait.
+            if y>=308 and ct>0:
+                inner=np.interp(y,[308,323,334,343,348,378],[74,68,60,50,48,48])
+                c=sample(2056+inner*sin(t),y)
+            z=1.448+(367-y)*.00115+.012*(a/50)**2*gauss(0,y,0,355,1,17)
+            v.append((x*.00115,-.015-h*.00111,z))
             cols.append(c)
             if j:
                 u=(j-1)*n+i;k=(j-1)*n+(i+1)%n;f.append((u,u+n,k+n,k))
-    return geometry('Portrait',v,f,paint,head,cols)
-face()
+    return v,f,cols
 for i in [-1,1]:
     sphere(head,(i*.102,-.019,1.593),(.026,.015,.042),skin,(0,i*.37,0))
     sphere(head,(i*.108,-.032,1.594),(.013,.005,.024),skin2,(0,i*.32,0))
@@ -197,15 +209,16 @@ lock([(-.06,-.096,1.744,.017),(-.035,-.128,1.742,.017),(.03,-.138,1.698,.0006)],
 # The stand collar, placket, hem, belt and seams follow the front elevation.
 # Work in the sheet's pixel coordinates, translating into shaped loops in metres.
 def garment():
-    v=[];f=[];colors=[]
-    measurements=[(351,44,47,.071),(408,44,46,.073),(432,44,46,.075),(442,46,49,.078),(450,54,60,.082),(460,64,76,.093),
+    v,f,colors=face()
+    measurements=[(398,42,40,.059),(408,47,45,.063),(420,54,52,.07),(429,65,66,.077),(440,83,81,.088),(459,109,110,.101),
         (481,111,113,.105),(502,140,151,.112),(522,137,156,.119),
         (570,123,136,.12),(655,118,123,.114),(720,118,122,.121),
         (786,118,124,.129),(801,112,118,.125),(809,109,117,.115),
         (835,108,115,.114),(841,103,114,.111)]
-    n=216
+    n=232
+    # Match the jaw to the first collar ring with one common edge loop.
     for j in range(311):
-        y=351+j*489/310
+        y=398+j*442/310
         width,wx,depth=(float(np.interp(y,[p[0] for p in measurements],[p[k] for p in measurements])) for k in (1,2,3))
         edge=36+.000133*(y-524)**2
         for i in range(n):
@@ -225,40 +238,60 @@ def garment():
             else:
                 color=rib.diffuse_color if y>806 or y<458 else fabric.diffuse_color
             if y>826 and ax>edge+9:color=rib.diffuse_color
-            # Build the exposed throat and open neckline on one continuous surface.
-            if y<504:
-                # Cover only the V exposed between the two collar points.
-                edge_y=max(445,495-1.28*ax) if ct>0 else 445
-                mix=min(1.,max(0.,.5+(edge_y-y)/5.5))
-                mix=mix*mix*(3-2*mix)
-                shade=.94-.46*gauss(x,y,0,409,53,32)-.13*gauss(x,y,-32,443,25,34)
-                if edge_y>446 and color[0]>color[2]*1.18:
-                    color=sample(335+math.copysign(min(39,ax+6),x),min(y+3,499))
-                if edge_y>446:
-                    edge_blend=min(1.,max(0.,(y-edge_y-4)/8))
-                    color=tuple((1-edge_blend)*c+edge_blend*color[k] for k,c in enumerate((.32,.42,.59)))+(1.,)
-                color=tuple((1-mix)*color[k]+mix*skin.diffuse_color[k]*shade for k in range(3))+(1.,)
+            if y<538 and ct>0:
+                # Continue from pixel 378 of the face through the throat,
+                # stand collar and placket. Fade to the body only on fabric.
+                py=379+(y-398)*.705
+                radius=np.interp(py,[379,387,396,406,416,423,434,448,460,478],[49,60,74,96,124,134,122,107,94,58])
+                px=radius*sin(t)
+                if py>409:
+                    # Keep the collar points in line with both zipper tapes.
+                    center=wx*1.14*sin(t)
+                    edge=min(1.,(py-409)/19)
+                    px=(1-edge)*px+edge*max(-radius,min(radius,center))
+                upper=sample(2056+px,py)
+                fade=min(1.,max(0.,(y-505)/31)+max(0.,(ax-55)/30)*min(1.,max(0.,(y-465)/25)))
+                fade=fade*fade*(3-2*fade)
+                color=tuple((1-fade)*upper[i]+fade*color[i] for i in range(3))+(1.,)
             if y<478:
-                mix=min(1.,max(0,(478-y)/34))
-                h=h*(1-mix)+(.006+depth*ct)*mix
-            z=1.451-(y-435)*.00128
-            v.append((.0014*wx*sin(t),-h,z))
+                mix=min(1.,max(0,(478-y)/56))
+                h=h*(1-mix)+(.015+depth*ct)*mix
+            # Monotone height through the throat so the skin never folds back
+            # into the chin, even while the head is looking down at the phone.
+            z=1.431-(y-398)*.00062 if y<500 else 1.451-(y-435)*.00128
+            if y<500:
+                h+=.004*gauss(ax,y,26,432,9,38)
+            if y>760:
+                h+=.012*ct*min(1,(y-760)/47)
+
+
+            v.append((.0014*(wx+7*max(0,min(1,(y-760)/47)))*sin(t),-h,z))
             colors.append(color)
-            if j:
-                u=(j-1)*n+i;k=(j-1)*n+(i+1)%n;f.append((u,u+n,k+n,k))
+            u=(187+j)*n+i;k=(187+j)*n+(i+1)%n;f.append((u,u+n,k+n,k))
     # Round off the changes of slope at the throat, collar and shoulders.
     rings=np.array(v).reshape(-1,n,3)
     weights=np.exp(-(np.arange(-16,17)/7.5)**2)
     smooth=rings.copy()
-    for j in range(16,123):
+    for j in range(176,300):
         smooth[j]=np.average(rings[j-16:j+17],axis=0,weights=weights)
-    geometry('Bomber',smooth.reshape(-1,3),f,paint,body,colors)
+    assert np.abs(smooth[:,:,0]).max()<.26
+    shirt_mesh=geometry('Bomber',smooth.reshape(-1,3),f,paint,body,colors)
+    # Narrow piping is sewn along the two open front edges.
+    for sign in (-1,1):
+        path=[]
+        for j in range(263,465,5):
+            row=smooth[j]
+            px=.051+.01*(j-263)/202
+            x,y,z=min((a for a in row if a[1]<0),key=lambda a:abs(a[0]-sign*px))
+            path.append((x,y-.002,z))
+        pipe(body,path,.0013,silver)
     # Thin metal zipper pull on the open lower right facing.
-    box(body,(.071,-.125,.933),(.009,.004,.025),silver,.0018,(0,-.17,0))
-garment()
+    box(body,(.076,-.131,.939),(.009,.004,.025),silver,.0018,(0,-.17,0))
+    return shirt_mesh
+bust=garment()
 # Single, continuous waistband tapering into two trouser legs.
 def jeans(i):
-    profile=[(819,.962,.154,.118,0),(858,.898,.156,.114,0),(892,.85,.155,.106,0),(915,.818,.157,.102,.008),(945,.778,.158,.095,.019),(1045,.646,.173,.086,.029),(1147,.508,.187,.075,.05),(1235,.386,.198,.072,.062),(1310,.262,.204,.069,.074),(1360,.163,.208,.07,.08),(1383,.126,.21,.066,.081),(1401,.108,.216,.072,.076)]
+    profile=[(819,.962,.145,.102,0),(858,.898,.153,.104,0),(892,.85,.155,.106,0),(915,.818,.157,.102,.008),(945,.778,.158,.095,.019),(1045,.646,.173,.086,.029),(1147,.508,.187,.075,.05),(1235,.386,.198,.072,.062),(1310,.262,.204,.069,.074),(1360,.163,.208,.07,.08),(1383,.126,.21,.066,.081),(1401,.108,.216,.072,.076)]
     pts=[];f=[];colors=[]
     for j in range(108):
         y=819+j*580/107
@@ -274,8 +307,8 @@ def jeans(i):
             height=(1-crotch)*h*sqrt(max(0,1-(q/w)**2))+crotch*h*abs(cos(t))
             if cos(t)<0:height*=-1
             pts.append((i*q,-height,z))
-            c=sample(inner+12+fac*(side-inner-25),min(y,1329))
-            if max(c[:3])>.135:c=sample((side+inner)/2,min(y,1329))
+            c=sample(inner+12+fac*(side-inner-25),min(max(y,919),1329))
+            if max(c[:3])>.135:c=sample((side+inner)/2,min(max(y,919),1329))
             colors.append(c)
             if j:
                 a=(j-1)*n+k;u=(j-1)*n+(k+1)%n
@@ -328,15 +361,55 @@ tube(body,[(.132,0,1.33,.047),(.18,0,1.31,.085),(.21,0,1.267,.074),(.23,-.005,1.
 tube(arm,[(.25,-.015,1.081,.04),(.25,-.051,1.056,.081),(.244,-.10,1.057,.072),(.238,-.144,1.086,.072),(.232,-.186,1.102,.067),(.224,-.22,1.13,.061),(.215,-.285,1.162,.054),(.2,-.328,1.179,.049)],fabric)
 tube(arm,[(.207,-.292,1.164,.045),(.202,-.315,1.18,.05),(.191,-.349,1.193,.043)],rib)
 sphere(arm,(.175,-.369,1.219),(.051,.044,.068),skin,(-.39,-.27,0))
-box(arm,(.139,-.407,1.266),(.103,.018,.193),case,.009,(.29,-.1,.14))
-box(arm,(.139,-.397,1.268),(.092,.005,.181),screen,.002,(.29,-.1,.14))
-for i in range(2):
-    sphere(arm,(.103,-.445+.008*i,1.334-i*.026),(.011,.005,.011),glass,(.29,0,0))
-    sphere(arm,(.101,-.45+.008*i,1.337-i*.026),(.003,.002,.003),lens)
+# Rounded titanium iPhone Pro frame with recessed glass, a three-camera
+# cluster, flash, depth sensor, Dynamic Island and separate side keys.
+from mathutils import Euler
+phone_angle=(.29,-.1,.14)
+R=Euler(phone_angle).to_matrix()
+def phone_at(x,y,z):
+    return Vector((.139,-.407,1.266))+R@Vector((x,y,z))
+titanium=mat('Natural titanium','c2b9a7',.32,.68)
+back=mat('Frosted silver','b7b2a7',.43,.22)
+inner=mat('Polished rim','716f6b',.18,.74)
+flash=mat('Flash','fff2cb',.18)
+def slab(x,y,z,w,h,depth,r,material):
+    pts=[];faces=[]
+    for dy in [-depth/2,depth/2]:
+        for k,(a,c) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
+            for i in range(9):
+                t=(k+i/8)*pi/2
+                pts.append(phone_at(x+a*(w/2-r)+r*cos(t),y+dy,z+c*(h/2-r)+r*sin(t)))
+    faces=[tuple(range(36)),tuple(reversed(range(36,72)))]
+    for j in range(36):
+        n=(j+1)%36
+        faces.append((j,j+36,n+36,n))
+    ob=geometry(material.name,pts,faces,material,arm)
+    for poly in ob.data.polygons[:2]:poly.use_smooth=False
+    md=ob.modifiers.new('Chamfer','BEVEL');md.width=.00065;md.segments=2
+slab(0,0,0,.101,.194,.013,.018,titanium)
+slab(0,-.0068,0,.098,.191,.002,.017,back)
+slab(0,.0068,0,.098,.191,.002,.017,glass)
+slab(0,.008,0,.092,.185,.0018,.014,screen)
+slab(0,.009,.083,.032,.009,.0015,.0044,glass)
+slab(-.019,-.0092,.065,.055,.055,.005,.012,titanium)
+for x,z in [(-.033,.078),(-.033,.052),(-.010,.065)]:
+    for y,r,h,m in [(-.013,.0124,.004,inner),(-.015,.0108,.0032,glass),(-.017,.006,.0016,lens),(-.018,.0048,.001,glass)]:
+        sphere(arm,phone_at(x,y,z),(r,h,r),m,phone_angle,n=28)
+    sphere(arm,phone_at(x-.003,-.019,z+.003),(.0016,.0006,.0016),screen,phone_angle)
+for z,m in [(.082,flash),(.048,glass)]:
+    sphere(arm,phone_at(-.01,-.012,z),(.0045,.0017,.0045),m,phone_angle)
+for x,z,h in [(-.0505,.026,.016),(-.0505,.005,.016),(.0505,.012,.026)]:
+    box(arm,phone_at(x,0,z),(.002,.004,h),inner,.0009,phone_angle)
+# Reflective apple inlay and leaf on the frosted back.
+for x in [-.004,.004]:
+    sphere(arm,phone_at(x,-.0079,.002),(.0072,.00052,.0095),inner,phone_angle)
+sphere(arm,phone_at(.003,-.008,.014),(.0021,.00052,.0045),inner,(.29,.58,.14))
+sphere(arm,phone_at(.011,-.0085,.005),(.004,.00042,.0041),back,phone_angle)
 for i in range(4):
     z=1.19+i*.024
     pipe(arm,[(.197,-.368,z,.82),(.197,-.399-i*.006,z+.003),(.169-i*.002,-.403-i*.007,z+.008),(.15,-.402-i*.007,z+.013,.79)],.0125,skin)
     sphere(arm,(.15,-.402-i*.007,z+.013),(.011,.0097,.0099),skin,n=12)
+    sphere(arm,(.154,-.411-i*.007,z+.013),(.009,.0023,.0066),mat("Nail","f2be9c"),(.1,0,0),n=14)
 tube(arm,[(.139,-.355,1.192,.017),(.109,-.368,1.21,.019),(.092,-.381,1.24,.015),(.101,-.383,1.262,.007)],skin)
 # Consolidate static pieces within each pivot for economical draw calls.
 b.context.view_layer.update()
@@ -356,6 +429,16 @@ b.data.images.remove(ref)
 b.ops.object.select_all(action='DESELECT')
 b.ops.export_scene.gltf(filepath=str(root/'game'/'assets'/'Runner.glb'),export_format='GLB',export_yup=True,export_vertex_color='ACTIVE')
 
+# Animate the same continuous skin in the authoring file and browser.
+b.context.view_layer.update()
+weights=bust.vertex_groups.new(name="Neck")
+for v in bust.data.vertices:
+    t=min(1.,max(0.,(v.co.z+1.016-1.383)/.065))
+    if t:weights.add([v.index], t*t*(3-2*t),'REPLACE')
+hook=bust.modifiers.new('Follow glance','HOOK')
+hook.object=head
+hook.vertex_group=weights.name
+hook.matrix_inverse=head.matrix_world.inverted() @ bust.matrix_world
 # Solid view reads a single color source. Give all unpainted pieces a
 # matching vertex layer for Workbench, after the more compact GLB is written.
 for o in sc.objects:

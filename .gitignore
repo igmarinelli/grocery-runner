@@ -8,3 +8,6 @@ private/
 *.blend*
 *.pem
 frames/*.webp
+
+game/voices/*.mp3
+__pycache__/

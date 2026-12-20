@@ -1,0 +1,11 @@
+// A deliberate tilt reveals the basket. Normal shelf browsing and aiming at
+// low stock stay in the store view until the player looks past 60 degrees.
+export const openPitch=-1.07;
+export const closePitch=-.89;
+export function isBasketOpen(wasOpen,pitch){
+  return pitch <= (wasOpen?closePitch:openPitch);
+}
+export function inBasket(x,y,height){
+  // Physical rim plus a small allowance beyond the four rows of items.
+  return Math.abs(x)<height*.302 && y> -height*.195 && y<height*.256;
+}

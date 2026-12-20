@@ -1,13 +1,19 @@
-import { chromium } from "playwright-core";
+import {silentBrowser} from "./silent-browser.mjs";
 import { pathToFileURL } from "node:url";
-const browser = await chromium.launch({
+const browser = await silentBrowser({
   channel: "chrome",
   args: ["--use-angle=metal", "--enable-gpu"],
 });
 try {
   const p = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   p.setDefaultTimeout(7500);
-  await p.goto(pathToFileURL("dist/Bakery-run.html").href);
+  await p.goto(
+    pathToFileURL(
+      process.argv.includes("--market")
+        ? "dist/Market-run.html"
+        : "dist/Bakery-run.html",
+    ).href,
+  );
   await p.click("#start");
   await p.waitForSelector("#incoming:visible");
   await p.click("#start");

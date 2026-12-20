@@ -1,7 +1,7 @@
-import { chromium } from "playwright-core";
+import {silentBrowser} from "./silent-browser.mjs";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
-const browser = await chromium.launch({
+const browser = await silentBrowser({
   channel: "chrome",
   args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
 });

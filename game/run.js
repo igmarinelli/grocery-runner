@@ -1,3 +1,5 @@
+import { makeMarket } from "./market-scene.js";
+import { errand } from "./errand.js";
 import { makeAudio } from "./audio.js";
 import * as T from "three";
 import { makeOpening } from "./opening.js";
@@ -29,14 +31,33 @@ const format = (t) =>
   ":" +
   ((Math.round(t * 100) % 6000) / 100).toFixed(2).padStart(5, "0");
 async function run() {
+  window.loadShop?.(22,"Building the market");
   await Promise.all([
     document.fonts.load("800 16px DM"),
     document.fonts.load("italic 800 24px Race"),
   ]);
   const canvas = $("#shop");
-  const { renderer, world, overlay, camera, hands, loaves, basket, held, ray } =
-    await makeShop(canvas);
-  const motion = makeMotion({ camera, hands, basket, world, held, renderer });
+  const {
+    displays,
+    renderer,
+    world,
+    overlay,
+    camera,
+    hands,
+    loaves,
+    basket,
+    held,
+    ray,
+  } = await makeShop(canvas, __MARKET__ ? makeMarket : null);
+  const motion = makeMotion({
+    camera,
+    hands,
+    basket,
+    world,
+    held,
+    renderer,
+    compact: !!displays,
+  });
   const ui = {};
   for (const el of document.querySelectorAll("[id]")) ui[el.id] = el;
   for (const el of document.querySelectorAll("i, #picture, #cashier")) {
@@ -45,7 +66,9 @@ async function run() {
     img.alt = "";
     el.appendChild(img);
   }
-  const opening = await makeOpening(renderer, ui);
+  window.loadShop?.(88,"Getting your runner ready");
+  await new Promise(requestAnimationFrame);
+  const opening = await makeOpening(renderer, ui, displays?.dress);
   const clock = $("#clock span");
   const keys = new Set();
   let mode = "lobby",
@@ -72,11 +95,107 @@ async function run() {
   const pos = new T.Vector3(),
     forward = new T.Vector3(),
     right = new T.Vector3();
+  const market = __MARKET__
+    ? errand({
+        ui,
+        world,
+        camera,
+        displays,
+        basket,
+        hands,
+        held,
+        motion,
+        pos,
+        dialog,
+        play,
+        fx: () => fx,
+        format,
+        showScore() {
+          mode = "end";
+          ui.finish.hidden = false;
+        },
+        finishRun() {
+          mode = "unpacking";
+          fx?.inside(false);
+          ui.dialog.hidden = ui.hud.hidden = true;
+          ui.finish.hidden = true;
+          return (performance.now() - start) / 1000;
+        },
+      })
+    : null;
+  let aerial;
+  if (__AUDIT__ && market) {
+    const probe = camera.clone();
+    window.inspectMarket = {
+      drone(x,y,z,u,h,v,fov=48){
+        aerial??=new T.PerspectiveCamera(48,1,.04,90);
+        aerial.fov=fov;
+        aerial.aspect=camera.aspect;
+        aerial.position.set(x,y,z);
+        aerial.up.set(0,1,0);
+        if(x===u&&z===v)aerial.up.set(0,0,-1);
+        aerial.lookAt(u,h,v);
+        aerial.updateProjectionMatrix();
+        ui.hud.hidden=true;
+        renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,-1,0),3.17)];
+      },
+      get shoppers() {
+        return displays.shoppers.people.map((p) => ({
+          xyz: p.person.position.toArray(),
+          route: p.route,
+          line: p.line,
+          name: p.person.name,
+        }));
+      },
+      ray(id, x, y, z, offset) {
+        const u = displays.units[id];
+        probe.position.set(x, y, z);
+        probe.lookAt(u.home.x, u.home.y + offset, u.home.z);
+        if (
+          !market.free(x, z) ||
+          probe.rotation.x < -0.68 ||
+          probe.rotation.x > 1.14
+        )
+          return false;
+        probe.updateMatrixWorld();
+        return displays.hit(probe) === u;
+      },
+      at(x, z, rot, tilt) {
+        if (!market.free(x, z)) throw Error("blocked");
+        pos.set(x, 1.602, z);
+        yaw = rot;
+        pitch = tilt;
+      },
+      get state() {
+        return {
+          x: pos.x,
+          z: pos.z,
+          yaw,
+          pitch,
+          mode,
+          down,
+          focus: market.focus?.id,
+          highlighted: displays.selected(),
+          away: displays.units.filter((p) => p.away).map((p) => p.id),
+        };
+      },
+      get stock() {
+        return displays.units.map((u) => ({
+          id: u.id,
+          name: u.name,
+          xyz: u.home.toArray(),
+          station: u.station,
+          side: u.side,
+        }));
+      },
+    };
+  }
   const hint = () =>
     target === "Sourdough"
       ? "The tangy one for toast."
       : "The long one for garlic bread.";
   function setGoal() {
+    if (market) return;
     ui.clue.textContent = hint();
     const carrying = Boolean(stored || inHand);
     ui.item.textContent = carrying ? "✓ Bread" : "1 × Bread";
@@ -98,8 +217,12 @@ async function run() {
   }
   function draw() {
     renderer.clear();
-    renderer.render(world, camera);
-    if (mode !== "lobby" && mode !== "end") {
+    const view = market
+      ? displays.staff.frame(camera, mode, performance.now(), market.lane)
+      : camera;
+    if (__AUDIT__ && aerial){renderer.render(world,aerial);return;}
+    renderer.render(world, view);
+    if (mode !== "lobby" && mode !== "end" && view === camera) {
       renderer.clearDepth();
       renderer.render(overlay, hands);
     }
@@ -110,25 +233,44 @@ async function run() {
     m.quaternion.copy(m.userData.spin);
     m.scale.setScalar(1);
   }
-  function begin() {
-    if (mode !== "lobby" || ui.start.disabled) return;
-    if (ui.incoming.hidden) {
-      enableAudio();
-      fx?.ping();
-      opening.receive();
-      ui.start.disabled = true;
-      ui.course.hidden = true;
-      ui.incoming.hidden = false;
-      ui.start.querySelector("span").textContent = "Start run";
-      setTimeout(() => (ui.start.disabled = false), 660);
-    } else play();
+  async function begin() {
+    if(mode!=="lobby" || ui.start.disabled)return;
+    if(!ui.incoming.hidden)return play();
+    enableAudio();
+    ui.start.disabled=true;
+    if(market){
+      ui.nickname.disabled=ui.shuffle.disabled=true;
+      ui.start.querySelector("span").textContent="Getting list…";
+      try{await market.prepare()}catch(error){
+        ui.nameError.textContent=error.message;
+        ui.nameError.hidden=false;
+        ui.nickname.disabled=ui.shuffle.disabled=ui.start.disabled=false;
+        ui.start.querySelector("span").textContent="Play";
+        ui.nickname.focus();ui.nickname.select();
+        return;
+      }
+      ui.profile.hidden=true;
+      ui.nickname.blur();
+    }
+    fx?.ping();
+    opening.receive();
+    ui.course.hidden=true;
+    ui.incoming.hidden=false;
+    ui.start.querySelector("span").textContent="Start run";
+    if(market)setTimeout(()=>fx?.speak(8,"Babe, don’t forget anything. I’m very hungry!",1),340);
+    setTimeout(()=>ui.start.disabled=false,660);
+  }
+  let releasedForBasket=false,unlockedLook=false;
+  function capture(){
+    if(document.pointerLockElement||market?.down||mode!=="play")return;
+    try{canvas.requestPointerLock()?.catch(()=>{unlockedLook=true})}catch{unlockedLook=true}
   }
   function play() {
     enableAudio();
-    if (mode === "end" || mode === "lobby") {
+    if (mode === "end" || mode === "lobby" || mode === "retry") {
       fx?.inside(true);
       footfall = 0;
-      motion.reset(attempt === 0);
+      motion.reset(!market && attempt === 0);
       for (const m of loaves) {
         reset(m);
         m.material.emissive.set(0);
@@ -140,6 +282,11 @@ async function run() {
       yaw = 0;
       pitch = -0.13;
       pos.set(0, 1.604, 2.38);
+      if (market) {
+        market.reset(mode === "retry");
+        pitch = -0.018;
+        yaw = 0.32;
+      }
       target = attempt++ % 2 ? "Italian" : "Sourdough";
       ui.message.hidden = true;
       clearTimeout(answerTimer);
@@ -153,13 +300,16 @@ async function run() {
     ui.hud.hidden = false;
     ui.finish.hidden = ui.dialog.hidden = ui.lobby.hidden = true;
     last = performance.now();
-    if (!document.pointerLockElement)
-      try {
-        canvas.requestPointerLock()?.catch(() => {});
-      } catch {}
+    capture();
   }
-  function dialog(type, tag, title, desc, yes, no, fn) {
+  function dialog(type, tag, title, desc, yes, no, fn, cancel = play) {
     mode = type;
+    market?.hideCues();
+    ui.dialog.dataset.screen = type;
+    ui.dialog.classList.toggle(
+      "conversation",
+      !!market && (type === "pay" || type === "meat"),
+    );
     keys.clear();
     ui.hud.hidden = true;
     ui.dialog.hidden = false;
@@ -168,12 +318,14 @@ async function run() {
     ui.desc.textContent = desc;
     ui.dialog.classList.toggle("payment", type === "pay");
     ui.yes.textContent = yes;
+    ui.no.hidden = false;
     ui.no.textContent = no;
     dialogYes = fn;
-    dialogNo = play;
+    dialogNo = cancel;
     if (document.pointerLockElement) document.exitPointerLock();
   }
   function phone() {
+    if (market) return market.phone();
     dialog(
       "phone",
       "Phone   /   Wife",
@@ -204,7 +356,9 @@ async function run() {
         "pause",
         "Controls",
         "Take a breath",
-        "The clock keeps running. Move with WASD and aim with the mouse or arrow keys. Press E at the shelf or look down and press E at the basket. Pay at lane 3 on your right. Press M to toggle sound.",
+        market
+          ? "The clock keeps running. Aim and press E to take an item. Look down and press E to pack it. Point at an item in the basket to take it back. R opens and closes the freezer. F asks for clues. M mutes audio."
+          : "The clock keeps running. Move with WASD and aim with the mouse or arrow keys. Press E at the shelf or look down and press E at the basket. Pay at lane 3 on your right. Press M to toggle sound.",
         "Resume",
         "Restart run",
         play,
@@ -212,7 +366,7 @@ async function run() {
     if (mode === "pause")
       dialogNo = () => {
         attempt--;
-        mode = "lobby";
+        mode = "retry";
         play();
       };
   }
@@ -322,6 +476,7 @@ async function run() {
     setGoal();
   }
   function action() {
+    if (market) return market.control();
     if (inHand) {
       if (down) {
         stow();
@@ -350,6 +505,13 @@ async function run() {
     if (focus) carry(focus);
   }
   function aim(dx, dy) {
+    if (market?.down) {
+      if (market.aim(dx, dy)) return;
+      pitch = -0.24;
+      unlockedLook=true;
+      capture();
+      return;
+    }
     yaw -= dx * 0.0023;
     pitch = clamp(pitch - dy * 0.0023, -1.47, 1.15);
   }
@@ -376,8 +538,12 @@ async function run() {
       dz = (f * forward.z + s * right.z) * speed;
     // Counter, shelving, checkout and window clearance.
     const free = (x, z) => x < 3.033 || z < 1.93 || z > 5.09;
-    if (free(pos.x + dx, pos.z)) pos.x = clamp(pos.x + dx, -3.56, 3.54);
-    if (free(pos.x, pos.z + dz)) pos.z = clamp(pos.z + dz, 0.837, 5.067);
+    if (market) {
+      displays.shoppers.move(pos,dx,dz,market.free,displays.staff.positions);
+    } else {
+      if (free(pos.x + dx, pos.z)) pos.x = clamp(pos.x + dx, -3.56, 3.54);
+      if (free(pos.x, pos.z + dz)) pos.z = clamp(pos.z + dz, 0.837, 5.067);
+    }
     const airborne = air > 0;
     v -= dt * 9.81;
     air += v * dt;
@@ -401,79 +567,98 @@ async function run() {
       if (airborne || footfall > 0.65 + state.rush * 0.33) {
         fx?.step(state.rush);
         footfall = 0;
-        if (airborne && stored) fx?.drop(0.03);
+        if (airborne && (stored || market?.hasItems)) fx?.drop(0.03);
       }
+    }
+    if(market&&state.down&&!down){
+      releasedForBasket=true;
+      unlockedLook=true;
+      if(document.pointerLockElement)document.exitPointerLock();
+    }
+    if(market&&!state.down&&down){
+      releasedForBasket=false;
+      unlockedLook=true;
+      canvas.style.cursor="";
     }
     down = state.down;
+    if(market&&down)canvas.style.cursor="none";
     ui.clock.style.setProperty("--rush", state.rush.toFixed(2));
-    const close = pos.z < 1.91 && Math.abs(pos.x) < 1.48;
-    atTill = pos.x > 1.91 && Math.abs(pos.z - 3.51) < 1.55 && forward.x > 0.22;
-    const dir = Math.atan2(3.55 - pos.x, pos.z - 3.51) + yaw;
-    ui.guide.hidden = !stored || down || atTill;
-    ui.guide.style.setProperty("--angle", dir + "rad");
-    ray.setFromCamera({ x: 0, y: 0 }, camera);
-    const hit = ray.intersectObjects(loaves, false)[0];
-    const point = ray.ray.at(
-      Math.max(0, (pos.z - 0.04) / Math.max(0.01, -ray.ray.direction.z)),
-      new T.Vector3(),
-    );
-    let chosen = hit?.object;
-    if (
-      !chosen &&
-      Math.abs(point.x) < 0.8 &&
-      point.y >= 0.88 &&
-      point.y < 1.54 &&
-      forward.z < 0
-    )
-      chosen = loaves
-        .filter((m) => Math.sign(m.position.x) === Math.sign(point.x))
-        .sort(
-          (a, b) =>
-            a.position.distanceToSquared(point) -
-            b.position.distanceToSquared(point),
-        )[0];
-    if (
-      !close ||
-      down ||
-      stored ||
-      inHand ||
-      Math.abs(pos.x - (chosen?.position.x || 0)) > 1.13
-    )
-      chosen = null;
-    if ((focus || null) !== chosen) {
-      if (focus) {
-        focus.material.emissive.set(0);
+    let prompt;
+    if (market) {
+      prompt = market.update(dt, now, yaw, pitch, down, (now - start) / 1000);
+    } else {
+      const close = pos.z < 1.91 && Math.abs(pos.x) < 1.48;
+      atTill =
+        pos.x > 1.91 && Math.abs(pos.z - 3.51) < 1.55 && forward.x > 0.22;
+      const dir = Math.atan2(3.55 - pos.x, pos.z - 3.51) + yaw;
+      ui.guide.hidden = !stored || down || atTill;
+      ui.guide.style.setProperty("--angle", dir + "rad");
+      ray.setFromCamera({ x: 0, y: 0 }, camera);
+      const hit = ray.intersectObjects(loaves, false)[0];
+      const point = ray.ray.at(
+        Math.max(0, (pos.z - 0.04) / Math.max(0.01, -ray.ray.direction.z)),
+        new T.Vector3(),
+      );
+      let chosen = hit?.object;
+      if (
+        !chosen &&
+        Math.abs(point.x) < 0.8 &&
+        point.y >= 0.88 &&
+        point.y < 1.54 &&
+        forward.z < 0
+      )
+        chosen = loaves
+          .filter((m) => Math.sign(m.position.x) === Math.sign(point.x))
+          .sort(
+            (a, b) =>
+              a.position.distanceToSquared(point) -
+              b.position.distanceToSquared(point),
+          )[0];
+      if (
+        !close ||
+        down ||
+        stored ||
+        inHand ||
+        Math.abs(pos.x - (chosen?.position.x || 0)) > 1.13
+      )
+        chosen = null;
+      if ((focus || null) !== chosen) {
+        if (focus) {
+          focus.material.emissive.set(0);
+        }
+        if (chosen) {
+          chosen.material.emissive.set(0x563000);
+        }
+        focus = chosen;
       }
-      if (chosen) {
-        chosen.material.emissive.set(0x563000);
-      }
-      focus = chosen;
-    }
-    const canReturn = close && Math.cos(yaw) > 0.45;
-    ui.cross.classList.toggle(
-      "target",
-      !!(
-        focus ||
-        (stored && (atTill || down)) ||
-        (inHand && (down || canReturn))
-      ),
-    );
-    const prompt = inHand
-      ? down
-        ? "<kbd>E</kbd> Put " + inHand.name + " in basket"
-        : '<span class="drop">↓</span> Look down to put it away' +
-          (canReturn ? '<span class="secondary"><kbd>E</kbd>Return</span>' : "")
-      : stored
+      const canReturn = close && Math.cos(yaw) > 0.45;
+      ui.cross.classList.toggle(
+        "target",
+        !!(
+          focus ||
+          (stored && (atTill || down)) ||
+          (inHand && (down || canReturn))
+        ),
+      );
+      prompt = inHand
         ? down
-          ? "<kbd>E</kbd> Take " + stored.name + " out"
-          : atTill
-            ? "<kbd>E</kbd> Check out"
-            : ""
-        : focus
-          ? "<kbd>E</kbd> Pick up " + focus.name
-          : close
-            ? "Aim at a loaf"
-            : "Walk up to the bread";
+          ? "<kbd>E</kbd> Put " + inHand.name + " in basket"
+          : '<span class="drop">↓</span> Look down to put it away' +
+            (canReturn
+              ? '<span class="secondary"><kbd>E</kbd>Return</span>'
+              : "")
+        : stored
+          ? down
+            ? "<kbd>E</kbd> Take " + stored.name + " out"
+            : atTill
+              ? "<kbd>E</kbd> Check out"
+              : ""
+          : focus
+            ? "<kbd>E</kbd> Pick up " + focus.name
+            : close
+              ? "Aim at a loaf"
+              : "Walk up to the bread";
+    }
     if (ui.prompt.innerHTML !== prompt) {
       ui.prompt.innerHTML = prompt;
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -489,6 +674,9 @@ async function run() {
   }
   function frame(now) {
     if (mode === "lobby") opening.animate(now);
+    if (mode === "unpacking") displays.kitchen.frame(now);
+    if (mode === "phone" && market) ui.context.textContent="Run   "+format((now-start)/1000);
+    if (market && (mode === "meat" || mode === "pay")) draw();
     if (mode === "play") {
       tick(Math.max(0, Math.min(0.06, (now - last) / 1000)), now);
       draw();
@@ -497,10 +685,26 @@ async function run() {
     requestAnimationFrame(frame);
   }
   ui.start.onclick = begin;
-  ui.again.onclick = play;
+  ui.again.onclick = () => {
+    if (!market) return play();
+    market.next();
+    mode="lobby";
+    ui.lobby.hidden=ui.backdrop.hidden=false;
+    ui.incoming.hidden=ui.finish.hidden=true;
+    ui.nickname.disabled=ui.shuffle.disabled=ui.start.disabled=false;
+    market.hideCues();
+    stage();
+    begin();
+  };
   ui.yes.onclick = () => dialogYes();
   ui.no.onclick = () => dialogNo();
   addEventListener("keydown", (e) => {
+    if(document.querySelector("#rankings[open]"))return;
+    if(e.target.matches("input")){
+      if(e.key==="Enter"&&!e.repeat){e.preventDefault();begin()}
+      return;
+    }
+    if(mode==="lobby" && e.target.matches("button") && ["Enter","Space"].includes(e.code))return;
     if (e.metaKey || e.altKey || (e.ctrlKey && e.code !== "ControlLeft"))
       return;
     if (e.repeat) return;
@@ -512,11 +716,19 @@ async function run() {
     if (mode === "lobby" || mode === "end") {
       if (e.code === "Enter") {
         e.preventDefault();
-        mode === "lobby" ? begin() : play();
+        mode === "lobby" ? begin() : ui.again.onclick();
+      }
+      return;
+    }
+    if (mode === "unpacking") {
+      if (["Enter","KeyE","Escape","Space"].includes(e.code)) {
+        e.preventDefault();
+        displays.kitchen.skip();
       }
       return;
     }
     if (mode !== "play") {
+      if (e.code === "Enter" && e.target.matches("button")) return;
       if (e.code === "Escape") {
         play();
       } else if (
@@ -524,12 +736,13 @@ async function run() {
         e.code === "KeyE" ||
         (mode === "phone" && e.code === "KeyF")
       )
-        dialogYes();
+        { e.preventDefault(); dialogYes(); }
       return;
     }
     e.preventDefault();
     keys.add(e.code);
     if (e.code === "KeyE") action();
+    if (e.code === "KeyR") market?.freezer();
 
     if (e.code === "KeyF") {
       fx?.tone(444, 636);
@@ -547,14 +760,18 @@ async function run() {
     pause();
   });
   addEventListener("pointerlockchange", () => {
-    if (!document.pointerLockElement) pause();
+    if(document.pointerLockElement){
+      if(mode!=="play"||market?.down){document.exitPointerLock();return}
+      unlockedLook=false;
+    }else if(!releasedForBasket && !unlockedLook)pause();
   });
   addEventListener("mousemove", (e) => {
-    if (mode === "play" && (document.pointerLockElement === canvas || drag))
+    if (mode === "play" && (document.pointerLockElement === canvas || drag || market?.down || unlockedLook))
       aim(e.movementX, e.movementY);
   });
   canvas.addEventListener("mousedown", (e) => {
     if (mode === "play") {
+      if(unlockedLook&&!market?.down)capture();
       drag = true;
       lastMouse = [e.clientX, e.clientY];
     }
@@ -571,18 +788,27 @@ async function run() {
   });
   addEventListener("resize", () => {
     if (mode === "lobby") stage();
-    else draw();
+    else if (mode !== "unpacking") draw();
   });
   setGoal();
+  window.loadShop?.(96,"Lighting the aisles");
+  await new Promise(requestAnimationFrame);
   stage();
+  window.loadShop?.(100,"Ready");
+  if(market){
+    await new Promise(requestAnimationFrame);
+    ui.loading.hidden=true;
+    ui.profile.hidden=false;
+  }
   ui.start.disabled = false;
   ui.start.querySelector("span").textContent = "Play";
   requestAnimationFrame(frame);
 }
 run().catch((e) => {
   console.error(e);
+  if($("#loading"))$("#loading").hidden=true;
   $("#failed").hidden = false;
   $("#failed").textContent =
-    "The bakery needs WebGL 2. Open this file in Chrome or Safari with hardware acceleration enabled. " +
+    "Grocery Runner needs WebGL 2. Open this file in Chrome or Safari with hardware acceleration enabled. " +
     e.message;
 });

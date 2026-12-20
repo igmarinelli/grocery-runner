@@ -13,7 +13,7 @@ const beats = [
   [
     "Entrance",
     "The clock starts here.",
-    "You have eight groceries to find. A rival heads straight for the bakery. Do you follow, or take the apples under the water tower first?",
+    "You have eight groceries to find. A shopper points to the bakery. Do you follow, or take the apples under the water tower first?",
     "Wife",
     "Eight things. We’ve got this.",
     "00:00",

@@ -1,0 +1,386 @@
+import {silentBrowser} from "./silent-browser.mjs";
+import { pathToFileURL } from "node:url";
+import { strict as assert } from "node:assert";
+import { goods, counters, lanes } from "./market-data.js";
+const browser = await silentBrowser({
+  channel: "chrome",
+  args:
+    process.platform === "darwin"
+      ? ["--use-angle=metal", "--enable-gpu"]
+      : ["--enable-unsafe-swiftshader"],
+});
+const p = await browser.newPage({ viewport: { width: 1152, height: 720 } });
+const errors = [];
+p.on("pageerror", (err) => {
+  errors.push(err.message);
+  console.error(err.message);
+});
+p.setDefaultTimeout(5800);
+const wait = (t) => p.waitForTimeout(t);
+const key = (k) => p.keyboard.press(k);
+const snap = async (n) => {
+  if (process.env.REVIEW_DIR) {
+    await wait(340);
+    await p.screenshot({ path: process.env.REVIEW_DIR + "/" + n + ".png" });
+  }
+};
+const move = async (x, y) =>
+  p.evaluate(
+    ([movementX, movementY]) =>
+      dispatchEvent(new MouseEvent("mousemove", { movementX, movementY })),
+    [x, y],
+  );
+const at = async (x, z, rot = 0, pitch = -0.165) => {
+  await p.evaluate(
+    (args) => window.inspectMarket.at(...args),
+    [x, z, rot, pitch],
+  );
+  await wait(190);
+};
+const see = (txt) =>
+  p.waitForFunction(
+    (t) => document.querySelector("#prompt").textContent.includes(t),
+    txt,
+  );
+const state = () => p.evaluate(() => window.inspectMarket.state);
+let stock;
+function facing(q) {
+  const s = counters[q.station];
+  const metric = ({ xyz: [x, y, z] }) => {
+    const dx = x - s.x,
+      dz = z - s.z;
+    return (
+      Math.abs(Math.cos(s.angle) * dx - Math.sin(s.angle) * dz - q.u) +
+      Math.abs(y - 1.54) * 0.6 -
+      2 * (Math.sin(s.angle) * dx + Math.cos(s.angle) * dz)
+    );
+  };
+  return stock
+    .filter((item) => item.name === q.name)
+    .sort((a, b) => metric(a) - metric(b))[0];
+}
+const visit = async (q, unit = facing(q)) => {
+  const s = counters[q.station];
+  const [x, z] = s.at(q.u,q.kind==="fish"?1.46:2.1);
+  const [u, h, v] = unit.xyz;
+  await at(
+    x,
+    z,
+    Math.atan2(x - u, z - v),
+    Math.atan2(h - 1.602, Math.hypot(u - x, v - z)),
+  );
+};
+async function pick(q) {
+  await visit(q);
+  if (
+    q.kind === "frozen" &&
+    (await p.textContent("#prompt")).includes("Open freezer")
+  ) {
+    await key("e");
+    await see("Open freezer");
+    await key("r");
+    await key("e");
+    await wait(360);
+  }
+  await see(q.name);
+  await key("e");
+  if (q.kind === "meat") {
+    await p.waitForSelector("#dialog.conversation:visible");
+    await snap("butcher");
+    await p.click("#yes");
+    await snap("wrapped");
+  }
+  await see("Look down");
+  await move(0, 520);
+  await see("Put " + q.name);
+  await key("e");
+  await wait(280);
+}
+try {
+  await p.goto(pathToFileURL("dist/test-market.html").href);
+  await p.click("#start");
+  await p.click("#start");
+  await p.waitForSelector("#hud:visible");
+  stock = await p.evaluate(() => window.inspectMarket.stock);
+  console.log(stock.length, "pieces of stock");
+  const bread=goods.find(q=>q.name==="Italian");
+  const adjacent=stock.filter(u=>u.name===bread.name).sort((a,b)=>b.xyz[2]-a.xyz[2]).slice(0,2);
+  assert.notEqual(adjacent[0].id,adjacent[1].id);
+  for(const [j,item] of adjacent.entries()){
+    await visit(bread,item);
+    assert.equal((await state()).focus,item.id);
+    assert.equal((await state()).highlighted,item.id);
+    await snap("loaf"+j);
+    await key("e");await wait(330);
+    assert.deepEqual((await state()).away,[item.id]);
+    assert.equal((await state()).highlighted,undefined);
+    await snap("loafPick"+j);
+    await key("e");await wait(360);
+    assert.deepEqual((await state()).away,[]);
+    assert.equal((await state()).highlighted,item.id);
+  }
+  if(process.env.EXTRAS){
+    for(const name of ["Eggs","Greek yogurt","Sunflowers","Cedar candle","Lager","Salmon","Trout","Cod"]){
+      const q=goods.find(q=>q.name===name);
+      await visit(q);
+      if(q.kind==="beer"){
+        await see("Open cooler");
+        await key("e");await see("Open cooler");
+        await key("r");await wait(430);
+      }
+      await see(name);
+      assert.equal((await state()).highlighted,facing(q).id);
+      await snap("item-"+name.replaceAll(" ","-"));
+      await pick(q);
+      if(q.kind==="beer"){
+        await visit(q);await key("r");await wait(460);await see("Open cooler");
+      }
+    }
+    await snap("extraBasket");
+    await at(lanes[2].x,lanes[2].z-1.63,Math.PI);
+    await see("Check out");await key("e");await p.click("#yes");
+    assert.match(await p.textContent("#dialog"),/ID checked/);await snap("extraID");
+    await p.click("#yes");await p.waitForSelector("#finish:visible");
+    await snap("extraScore");
+    console.log("Verified checkout with beer, gifts, chilled goods and fish.");
+    assert.deepEqual(errors,[]);
+  }else{
+  await snap("start");
+  await key("f");
+  await snap("phone");
+  await p.click('[data-topic="Steak"]');
+  await p.waitForSelector("#message:visible");
+  assert.equal((await state()).mode,"play");
+  await snap("texting");
+  await key("f");
+  await snap("replies");
+  assert.equal(await p.locator('[data-topic="Steak"]').count(),0);
+  await key("f");
+  await wait(320);
+  const list = await p.evaluate(() =>
+    JSON.parse(localStorage["grocery-runner:market:2history"]).at(-1),
+  );
+  const order = list.map((i) => goods.find((q) => q.name === i.name));
+  console.log(order.map((q) => q.name).join(" · "));
+  for (const s of counters) {
+    await at(...s.at(0,s.kind==="fish"?1.84:2.53), s.angle, s.kind==="fish"?-.361:-0.155);
+    await snap("display" + s.id);
+  }
+  for (const q of goods) {
+    console.log("Checking", q.name);
+    await visit(q);
+    if (
+      ["frozen","beer"].includes(q.kind) &&
+      (await p.textContent("#prompt")).includes("Open ")
+    ) {
+      await key("r");
+      await wait(380);
+    }
+    await see(q.name);
+    assert.equal((await state()).focus, facing(q).id);
+  }
+  for (const station of [6, 7])
+    for (const side of [-1, 1]) {
+      const items = stock.filter(
+        (u) => u.station === station && u.side === side,
+      );
+      assert.equal(items.length, 180);
+      const item = items[70],
+        [x, h, z] = item.xyz;
+      const dist = station === 7 && side === -1 ? 1.04 : 0.82;
+      await at(
+        x + dist * side,
+        z,
+        (side * Math.PI) / 2,
+        Math.atan2(h - 1.602, dist),
+      );
+      assert.equal((await state()).focus, item.id);
+      if (dist > 1) await snap("side");
+      await key("e");
+      await wait(290);
+      assert.deepEqual((await state()).away, [item.id]);
+      await see("Return");
+      if (dist > 1) await snap("side-gap");
+      await key("e");
+      await wait(330);
+      assert.deepEqual((await state()).away, []);
+      assert.equal((await state()).focus, item.id);
+    }
+  const missed = await p.evaluate((facing) => {
+    const { stock, ray } = window.inspectMarket;
+    return stock.filter(({ id, xyz: [x, h, z], side, station }) => {
+      const dx = side || (facing[station]===2?0:facing[station]),
+        dz = dx ? 0 : facing[station]===2?-1:1;
+      for (const d of [1.73, 1.24, 2.1, 1.03, 1.5, 0.84, 2.44, 2.64]) {
+        for (const y of [1.602, 1.21]) {
+          for (const offset of [0, 0.038, -0.023]) {
+            for (const w of [0, 0.29, -0.29, 0.57, -0.57, 0.96, -0.96]) {
+              if (ray(id, x + d * dx + w * dz, y, z + d * dz + w * dx, offset))
+                return false;
+            }
+          }
+        }
+      }
+      return true;
+    });
+  },counters.map(s=>s.angle===Math.PI?2:Math.round(Math.sin(s.angle))));
+  console.log(
+    "Individual ray checks",
+    stock.length - missed.length,
+    "of",
+    stock.length,
+    missed.slice(0, 4),
+  );
+  assert.equal(missed.length, 0);
+  const peas = counters[5].products[0];
+  await visit(peas);
+  const first = (await state()).focus;
+  assert.equal(stock[first].name, peas.name);
+  const neighbour = stock.find(
+    (u) =>
+      u.name === peas.name &&
+      u.id !== first &&
+      u.xyz[1] === stock[first].xyz[1],
+  );
+  await visit(peas, neighbour);
+  assert.equal((await state()).focus, neighbour.id);
+  await snap("box");
+  await key("e");
+  await wait(320);
+  await snap("lifted");
+  assert.deepEqual((await state()).away, [neighbour.id]);
+  await key("e");
+  await wait(330);
+  assert.deepEqual((await state()).away, []);
+  assert.equal((await state()).focus, neighbour.id);
+  // Stow two identical boxes, then return them in order of selection.
+  for (const item of [stock[first], neighbour]) {
+    await visit(peas, item);
+    await key("e");
+    await move(0, 520);
+    await see("Put " + peas.name);
+    await key("e");
+    await wait(320);
+  }
+  for (const [j, item] of [stock[first], neighbour].entries()) {
+    await move(-171 + j * 114, -98);
+    await see("Take " + peas.name + " out");
+    await key("e");
+    await see("Put " + peas.name);
+    await visit(peas, item);
+    await key("e");
+    await wait(360);
+    assert.deepEqual((await state()).away, j ? [] : [neighbour.id]);
+    assert.equal((await state()).focus, item.id);
+    if (!j) {
+      await move(0, 520);
+      await wait(300);
+    }
+  }
+  await visit(counters[9].products[0]);
+  await key("r");
+  await key("f");
+  await p.click("#yes");
+  await visit(counters[5].products[0]);
+  await key("r");
+  for (let i = 0; i < order.length; i++) {
+    await pick(order[i]);
+    assert.match(
+      await p.textContent("#earned"),
+      new RegExp("\\+" + (i + 1) * 25 + " pts"),
+    );
+  }
+  await snap("basket");
+  assert.equal(await p.locator("#tasks .done").count(), list.length);
+  await at(lanes[2].x, lanes[2].z-1.63, Math.PI);
+  await see("Check out");
+  await key("e");
+  await snap("joy");
+  await p.click("#no");
+  await snap("payment");
+  assert.match(await p.textContent("#yes"),/Pay/);
+  await p.click("#no");
+  await p.click("#no");
+  await p.click("#yes");
+  await p.waitForSelector("#unpack:visible");
+  await wait(660);
+  await snap("unpack");
+  await wait(1040);
+  await snap("counter");
+  await p.waitForSelector("#finish:visible");
+  await snap("paid");
+  assert.match(await p.textContent("#verdict"), /points/);
+  assert.match(
+    await p.textContent("#receipt"),
+    /Texts.*10.*Freezer.*15.*Paper bag.*1/,
+  );
+  await p.click("#summary .records");
+  await p.waitForSelector("#rankings .scores div");
+  await snap("scores");
+  await key("Escape");
+  const firstCrowd = await p.evaluate(() => window.inspectMarket.shoppers);
+  await p.click("#again");
+  await p.click("#start");
+  await p.waitForSelector("#hud:visible");
+  const nextCrowd = await p.evaluate(() => window.inspectMarket.shoppers);
+  assert.equal(new Set(nextCrowd.map((p) => p.route.join())).size, 3);
+  assert.notEqual(firstCrowd[0].line, nextCrowd[0].line);
+  const full = [
+    ...goods.filter((g) => g.kind === "bread"),
+    ...goods.filter((g) => g.kind === "fruit").slice(0,6),
+    ...goods.filter((g) => g.kind === "can").slice(0, 7),
+    goods.find((g) => g.kind === "box"),
+  ];
+  for (const q of full) await pick(q);
+  await snap("full");
+  let last = [0, 0];
+  for (let i = 0; i < 16; i++) {
+    const xy = [
+      Math.round(((i % 4) - 1.5) * 114),
+      Math.round(24 + (Math.floor(i / 4) - 1.5) * 81),
+    ];
+    await move(xy[0] - last[0], xy[1] - last[1]);
+    last = xy;
+    await see("Take " + full[i].name + " out");
+  }
+  await wait(250);
+  await snap("hover");
+  await see("Take ");
+  await key("e");
+  await see("Put ");
+  assert.match(await p.textContent("#earned"), /15 in basket/);
+  await key("e");
+  await wait(350);
+  assert.match(await p.textContent("#earned"), /16 in basket/);
+  for (const l of lanes) {
+    await at(l.x, l.z-1.75, Math.PI);
+    await see("Check out");
+  }
+  await key("e");
+  await p.click("#yes");
+  await p.click("#yes");
+  await wait(760);
+  await snap("tote");
+  await p.click("#unpack button");
+  await p.waitForSelector("#finish:visible");
+  await snap("miss");
+  assert.equal(await p.textContent("#verdict"), "Game over");
+  const voices = await p.evaluate(() => [...window.spoken,...window.clipStarts]);
+  assert.ok(voices.some((s) => s.includes("young man")));
+  assert.ok(voices.some((s) => s.includes("hungry")));
+  console.log("Speech cues", voices);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Verified all products, 4 lanes, paid hint, door, scoring, replays, 16-slot basket and both verdicts.",
+  );
+  }
+} catch (e) {
+  console.log(
+    await p.textContent("#prompt"),
+    await p.evaluate(() => window.inspectMarket?.state),
+  );
+  await snap("error");
+  throw e;
+} finally {
+  await browser.close();
+}

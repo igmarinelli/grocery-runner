@@ -1,7 +1,9 @@
+import { expressions } from "./expression.js";
+import { neck } from "./neck.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import runnerAsset from "./assets/Runner.glb";
-export async function makeOpening(renderer, ui) {
+export async function makeOpening(renderer, ui, dress) {
   const stream = new Blob([runnerAsset])
     .stream()
     .pipeThrough(new DecompressionStream("gzip"));
@@ -9,6 +11,7 @@ export async function makeOpening(renderer, ui) {
     await new Response(stream).arrayBuffer(),
     "",
   );
+  dress?.(scene);
   const cam = new T.PerspectiveCamera(29, 1, 0.05, 12);
   const key = new T.DirectionalLight(0xfff8f2, 1.48);
   key.position.set(3.2, 3, 3);
@@ -21,10 +24,11 @@ export async function makeOpening(renderer, ui) {
   const get = (name) => scene.getObjectByName(name);
   const root = get("Runner"),
     body = get("Breath"),
-    head = get("Glance"),
+    head = neck(get("Bomber"),get("Glance"),get("Glance").position.clone(),1.383-1.016,1.448-1.016),
     arm = get("Read"),
     grip = get("Grip"),
     basket = get("Swing");
+  const pose=expressions(head,"Runner");
   const quiet = matchMedia("(prefers-reduced-motion: reduce)");
   const { backdrop } = ui;
   const floor = backdrop.getContext("2d");
@@ -76,6 +80,7 @@ export async function makeOpening(renderer, ui) {
     grip.rotation.x = q * 0.028 * Math.sin(t * 1.82);
     basket.rotation.z = q * 0.041 * Math.sin(t * 1.82 + 0.6);
     basket.rotation.y = 0.26 + q * 0.037 * Math.cos(t * 1.42);
+    pose(now,read*.67);
     glow.intensity = 0.024 * read + 0.028 * ping;
     renderer.clear();
     renderer.render(scene, cam);

@@ -1,7 +1,7 @@
-import { chromium } from "playwright-core";
+import {silentBrowser} from "./game/silent-browser.mjs";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await silentBrowser({ channel: "chrome" });
 try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 850 },

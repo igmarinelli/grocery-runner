@@ -1,0 +1,368 @@
+.market #brief {
+  max-width: min(38vw, 460px);
+}
+#brief div {
+  margin-top: 5px;
+  font-weight: 600;
+  line-height: 1.55;
+  font-size: 14px;
+  color: #f2eee2;
+}
+.market #list {
+  min-width: 190px;
+  text-align: left;
+  padding: 14px 19px 14px 25px;
+  clip-path: polygon(
+    11px 0,
+    100% 0,
+    100% calc(100% - 11px),
+    calc(100% - 11px) 100%,
+    0 100%
+  );
+}
+#tasks {
+  padding: 9px 0;
+  display: grid;
+  gap: 3px;
+}
+#tasks div {
+  font-weight: 650;
+  font-size: clamp(12px, 1.88vh, 16px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#tasks div span {
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+  width: 13px;
+  height: 13px;
+  font-size: 11px;
+  font-weight: 900;
+  border-radius: 3px;
+  border: 1px solid #fff7;
+}
+#tasks .done {
+  color: #d5dec1aa;
+  text-decoration: line-through;
+}
+#tasks .done span {
+  color: #0a2019;
+  background: var(--accent);
+  border: 0;
+}
+#count,
+#earned {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+#count {
+  font: italic 800 20px Race;
+  text-transform: uppercase;
+}
+#earned {
+  border-top: 1px solid #fff4;
+  padding-top: 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+#count strong,
+#earned strong {
+  color: var(--accent);
+}
+#radar {
+  position: absolute;
+  bottom: var(--edge);
+  left: var(--edge);
+  width: clamp(105px, 17vh, 164px);
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid #fff6;
+  border-radius: 50%;
+  background: #10211ed6;
+  box-shadow: 0 6px 24px #23271827;
+}
+.market #receipt {
+  display: grid;
+  gap: 4px;
+  max-height: 24vh;
+  overflow-y: auto;
+}
+.market #receipt > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.market #receipt > div:first-child {
+  margin-bottom: 6px;
+}
+.market #receipt b {
+  color: #ccf687;
+}
+.market #cross {
+  margin: -4px 0 0 -4px;
+}
+.market #dialog p button.ask {
+  clip-path: none;
+  justify-content: space-between;
+  padding: 11px 15px;
+  margin-top: 8px;
+  font: 750 16px DM;
+  background: #263f33;
+  color: white;
+  text-transform: none;
+}
+.market #dialog p button.ask span {
+  color: var(--accent);
+  font-size: 13px;
+}
+.market #dialog p button.ask:hover {
+  background: #405535;
+}
+.market #finish section {
+  margin: auto;
+}
+@media (max-aspect-ratio: 87/100) {
+  .market #brief {
+    max-width: 70vw;
+  }
+}
+@media (max-height: 650px) {
+  .market #list {
+    scale: 0.85;
+    transform-origin: top right;
+  }
+  #tasks {
+    gap: 0;
+  }
+  .market #title h1 {
+    width: min(36vw, 48vh);
+  }
+}
+.market #receipt {
+  grid-template-columns: 1fr;
+  justify-content: stretch;
+  max-height: 24vh;
+  padding: 9px 10px 9px 0;
+  margin-bottom: 12px;
+}
+.market #summary {
+  padding-block: 16px;
+}
+.market #quote {
+  margin: 8px 0 12px;
+}
+.market #receipt b {
+  color: #fff3dd;
+}
+.market #receipt > div:nth-child(-n + 3) b {
+  color: var(--accent);
+}
+.market #receipt > div:nth-child(n + 4) b {
+  color: #ffbc95;
+}
+.market #brief {
+  max-width: min(32vw, 445px);
+}
+.market #title {
+  padding-block: 2vh;
+}
+
+.market #picture.closeup {
+  aspect-ratio: 2.55;
+}
+.market #picture.closeup img {
+  top: -278%;
+}
+@media (max-aspect-ratio: 87/100) {
+  .market #brief {
+    max-width: 70vw;
+  }
+}
+.market #dialog.conversation {
+  background: linear-gradient(90deg, transparent 42%, #041b164a);
+  backdrop-filter: none;
+  justify-items: end;
+  padding-right: 5vw;
+}
+.market #dialog.conversation section {
+  width: min(37vw, 435px);
+  background: #0b241fee;
+}
+.market .conversation #cashier {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .market #dialog.conversation {
+    place-items: end center;
+    padding: 12px;
+  }
+  .market #dialog.conversation section {
+    width: min(500px, 100%);
+    padding: 16px;
+  }
+}
+#chatter {
+  position: absolute;
+  left: 50%;
+  bottom: 28%;
+  translate: -50% 0;
+  font: 650 clamp(14px, 1.94vh, 19px) DM;
+  background: #142620ed;
+  border-left: 3px solid var(--accent);
+  padding: 10px 19px;
+  max-width: 48vw;
+  border-radius: 4px;
+}
+.market .records {
+  background: none;
+  color: var(--accent);
+  clip-path: none;
+  padding: 9px 0;
+  font: 700 14px DM;
+  min-height: 0;
+  width: fit-content;
+}
+.market .records:hover {
+  color: white;
+  text-decoration: underline;
+}
+#title .records {
+  display: block;
+}
+#summary .records {
+  margin: 0 auto;
+  display: block;
+}
+#rankings {
+  padding: 0;
+  border: 0;
+  background: #0a2019;
+  color: #fff4db;
+  max-width: 96vw;
+  max-height: 92vh;
+}
+#rankings::backdrop {
+  background: #031508cc;
+  backdrop-filter: blur(6px);
+}
+#rankings section {
+  width: min(514px, 94vw);
+  padding: 24px;
+}
+#rankings nav {
+  display: flex;
+  gap: 4px;
+  padding-top: 14px;
+}
+#rankings nav button {
+  font: 700 12px DM;
+  text-transform: none;
+  padding: 8px 4px;
+  clip-path: none;
+  color: #fff;
+  background: #26473f;
+}
+#rankings nav .chosen {
+  background: var(--accent);
+  color: #08261d;
+}
+.scores {
+  margin: 12px 0 18px;
+  font: 650 14px DM;
+  max-height: 42vh;
+  overflow: auto;
+}
+.scores div {
+  display: grid;
+  grid-template-columns: 24px 1fr 66px 65px;
+  gap: 5px;
+  border-bottom: 1px solid #fff3;
+  padding: 10px 0;
+}
+.scores div span:last-child {
+  text-align: right;
+}
+.scores .mine {
+  color: var(--accent);
+}
+@media (max-width: 500px) {
+  .scores {
+    font-size: 11px;
+  }
+  .scores div {
+    grid-template-columns: 14px 1fr 48px 45px;
+  }
+}
+ .market #dialog[data-screen="phone"] section {
+  width:min(386px,94vw); border-radius:42px; clip-path:none;
+  padding:12px 16px 16px; border:7px solid #131516;
+  background:#fdfdfd; color:#17191d;
+  box-shadow:inset 0 0 0 1px #999,0 0 0 2px #787976,0 32px 64px #0007;
+}
+[data-screen="phone"] section:before{content:"";position:absolute;width:96px;height:24px;left:50%;top:10px;translate:-50% 0;border-radius:20px;background:#141517}
+[data-screen="phone"] section {position:relative}
+[data-screen="phone"] #context{color:#202020;font:700 12px DM;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums;margin-left:8px}
+[data-screen="phone"] #heading {display:flex;flex-direction:column;align-items:center;gap:4px;font:700 15px DM;text-transform:none;border-bottom:1px solid #ddd;padding-bottom:9px}
+[data-screen="phone"] #heading i {width:48px;border:0}
+[data-screen="phone"] #yes {min-height:36px;padding:8px;font:650 15px DM;color:#0569ce;text-transform:none;clip-path:none;border-radius:22px;background:#eef0f4}
+[data-screen="phone"] #desc {margin:14px 0}
+.thread {display:flex;flex-direction:column;gap:4px;max-height:27vh;overflow:auto;padding-right:3px}
+.thread span {display:block;padding:9px 13px;width:fit-content;max-width:90%;font:500 15px/1.35 DM;color:#16161a;border-radius:18px 18px 18px 5px;background:#e9e9ee}
+.thread .sent {align-self:flex-end;background:#0879ef;color:#fff;border-radius:18px 18px 5px}
+.phoneNote {display:block;font:600 13px DM;margin-top:18px;color:#686977}
+.market #dialog[data-screen="phone"] button.ask {border-radius:24px;background:#0575e4;font:600 14px DM;gap:8px}
+.market #dialog[data-screen="phone"] button.ask:hover {background:#0757af}
+.market #dialog[data-screen="phone"] button.ask span{color:white;font-weight:800;white-space:nowrap}
+.market #message{border-radius:22px;top:3%;background:#fafaf9f5;color:#121820;box-shadow:0 12px 38px #09181244;padding:12px 20px;max-width:min(470px,64vw);font:500 15px DM}
+.market #message small{color:#101416;letter-spacing:0;text-transform:none;font:800 15px DM;margin:0}
+.market #message small:after{content:"now";float:right;color:#70747e;font:500 12px DM;margin-left:42px}
+.market #message i{border:0;width:46px}
+@media (max-width:900px){.market #message{top:13%;max-width:85vw}}
+#unpack {position:fixed;inset:0;pointer-events:none;background:linear-gradient(#14231c70,transparent 23%,transparent 73%,#10211799)}
+#unpack div {position:absolute;top:5%;left:5%;font:italic 800 clamp(26px,4.6vw,65px)/1 Race;text-transform:uppercase;text-shadow:0 3px 14px #0006}
+#unpack span {position:absolute;bottom:6%;left:50%;transform:translateX(-50%);white-space:nowrap;font:bold 17px DM;background:#09251ff0;padding:12px 20px;border-left:4px solid var(--accent)}
+#unpack button {pointer-events:auto;position:absolute;right:4%;top:5%;width:auto;min-height:0;padding:10px 16px;color:white;background:#0b211dc9;font:700 14px DM;text-transform:none}
+.scores small{margin:16px 0 4px;color:#dfc797}
+.scores .rival{color:#efeadf}
+.scores .rival span:first-child{color:#e5cc98}
+
+.market #course { display:none }
+.market #profile {width:clamp(298px,26vw,375px);margin:clamp(12px,2.4vh,24px) 0 17px}
+.market #profile label,#loadStep,#loadValue {display:block;text-transform:uppercase;letter-spacing:1.55px;font:850 11px/1.3 DM;color:#e3e5d7}
+.nameRow{display:flex;align-items:stretch;margin-top:8px;gap:6px}
+#nickname{width:0;flex:1;background:#0b1412c7;color:var(--chalk);border:1px solid #ffffff59;border-radius:6px;padding:12px 10px 12px 14px;font:700 16px DM;user-select:text}
+#nickname:focus{outline:2px solid var(--accent);outline-offset:1px}
+#shuffle{padding:0 12px;min-height:44px;background:#ffffff16;border:1px solid #ffffff38;color:var(--chalk);clip-path:none;gap:7px;border-radius:6px;font:750 13px DM;text-transform:none;width:auto}
+#shuffle svg{color:var(--accent)}
+#shuffle:hover,#shuffle:focus-visible {background:#294136;translate:none}
+#nameError{max-width:100%;margin-top:7px;font:700 14px DM;color:#ffbe99}
+.market #start{width:clamp(298px,26vw,375px)}
+.market #title:has(#incoming:not([hidden])) h1{width:min(36vw,51vh)}
+#loading{position:absolute;left:71%;top:51%;transform:translate(-50%,-50%);width:clamp(215px,24vw,365px)}
+#loading div{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+#loadValue{color:var(--accent);font-variant-numeric:tabular-nums}
+#loadProgress{width:100%;height:8px;appearance:none;background:#ffffff24;border:0;clip-path:var(--slant)}
+#loadProgress::-webkit-progress-bar{background:transparent}
+#loadProgress::-webkit-progress-value{background:var(--accent);transition:width .25s ease}
+#loadProgress::-moz-progress-bar{background:var(--accent)}
+#desktopOnly{min-height:100dvh;padding:7vh 8vw;display:flex;align-items:center;text-align:center;flex-direction:column;justify-content:center;gap:18px;background:radial-gradient(ellipse at 30% 0%,#244832,#101715 66%);overflow:auto;max-height:100dvh}
+#desktopOnly h1{position:static;width:min(78vw,410px);margin:0 0 3vh}
+#desktopOnly>svg{color:var(--accent)}
+#desktopOnly h2{font-size:clamp(32px,9vw,54px);line-height:1}
+#desktopOnly p{max-width:290px;font:550 16px/1.5 DM;color:#dbdfd9}
+#desktopOnly button{max-width:270px;min-height:48px;font-size:21px}
+@media (max-height:525px) {#desktopOnly{justify-content:flex-start;gap:10px}#desktopOnly h1{width:34vh;margin:0}#desktopOnly>svg{display:none}}
+#clock[data-pace="1"]{--accent:#ffc14b;color:#ffd69c}
+#clock[data-pace="2"]{--accent:#ff684e;background:#531e15ee;color:#fff4db}
+#clock[data-pace="2"] svg{animation:urgent .67s ease-in-out infinite alternate}
+#clock[data-pace]:after{transform:scaleX(1)}
+@keyframes urgent {to {transform:scale(1.16);color:white}}
+@media(prefers-reduced-motion:reduce){#clock[data-pace="2"] svg{animation:none}}
+.market #lobby:has(#loading:not([hidden])){background:radial-gradient(ellipse at 70% 54%,#263d2e,#101715 55%,#080f0e)}
+.market #lobby:has(#loading:not([hidden])) #start{visibility:hidden}
+.market #incoming{align-items:flex-start}
+.market #title .records{font:800 13px DM;letter-spacing:.04em}

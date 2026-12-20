@@ -1,8 +1,52 @@
-// The store soundscape starts after the first gesture. No requests or audio files.
+import { speechMotion } from "./expression.js";
+// The store soundscape starts after the first gesture. All sounds are generated locally or bundled.
 export function makeAudio(ctx) {
   const master = ctx.createGain();
   master.connect(ctx.destination);
   let muted = false;
+  let clip,voice;
+  function stopSpeech() {
+    voice?.stop();
+    if (clip) {
+      clip.pause();
+      clip = null;
+    }
+    window.speechSynthesis?.cancel();
+  }
+  function speak(i, text, speaker) {
+    if (muted || document.hidden) return;
+    stopSpeech();
+    const cue=voice=i===8?{start(){},end(){},stop(){}}:speechMotion(i,text);
+    function fallback() {
+      if (!window.speechSynthesis || muted || document.hidden) return;
+      const u = new SpeechSynthesisUtterance(text);
+      const voices = speechSynthesis
+        .getVoices()
+        .filter((v) => v.lang.startsWith("en"));
+      u.voice =
+        voices.find((v) =>
+          [/Alex|Daniel|David/, /Samantha|Zira|Karen/, /Aaron|Tom|Oliver/][
+            speaker
+          ].test(v.name),
+        ) ||
+        voices[speaker] ||
+        null;
+      u.lang = "en-US";
+      u.pitch = [0.91, 1.06, 1.01][speaker];
+      u.volume = 0.72;
+      u.onstart=cue.start;u.onend=cue.end;
+      speechSynthesis.speak(u);
+    }
+    if (__MARKET__ && __SPEECH__[i]) {
+      clip = new Audio(__SPEECH__[i]);
+      clip.setAttribute("aria-label",text);clip.onplaying=cue.start;clip.onended=cue.end;
+      clip.volume = 0.74;
+      clip.play().catch(fallback);
+    } else fallback();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopSpeech();
+  });
   const volume = () =>
     master.gain.setTargetAtTime(
       muted || document.hidden ? 0 : 1,
@@ -61,6 +105,13 @@ export function makeAudio(ctx) {
     tone(109 + Math.random() * 12, 54, 0.125, 0.032 + rush * 0.016);
     rustle(320, 0.105, 0.17);
     rustle(1170, 0.026, 0.13, 0.025);
+  }
+  function ticking(level,beat) {
+    if(muted || document.hidden)return;
+    const gain=level===1?.018:.032;
+    tone(beat%2?1240:950,535,.055,gain);
+    rustle(1950,gain*.65,.042);
+    if(level===2) tone(107,62,.14,.036);
   }
   function ping() {
     for (const [hz, offset, level, len] of [
@@ -148,17 +199,21 @@ export function makeAudio(ctx) {
   volume();
   setTimeout(ambient, 90);
   return {
+    speak,
     tone,
     touch,
     drop,
     step,
     ping,
+    ticking,
     toggle() {
       muted = !muted;
+      if (muted) stopSpeech();
       volume();
       return muted;
     },
     inside(value) {
+      if (!value) stopSpeech();
       store.gain.setTargetAtTime(value ? 1 : 0, ctx.currentTime, 0.24);
     },
   };

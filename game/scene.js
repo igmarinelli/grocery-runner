@@ -13,7 +13,7 @@ const pine = 0x13402f,
   cream = 0xffeed2,
   charcoal = 0x20312b,
   brass = 0xd99c46;
-export async function makeShop(canvas) {
+export async function makeShop(canvas, market = null) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -25,10 +25,10 @@ export async function makeShop(canvas) {
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const world = new T.Scene(),
-    camera = new T.PerspectiveCamera(54, 1, 0.025, 40);
+    camera = new T.PerspectiveCamera(54, 1, 0.025, 72);
   camera.rotation.order = "YXZ";
   world.background = new T.Color(0xfaf0d2);
-  world.fog = new T.FogExp2(0xfadcb2, 0.033);
+  world.fog = new T.FogExp2(0xfadcb2, market ? 0.014 : 0.033);
   const still = new T.Group();
   world.add(still);
   let seed = 477;
@@ -386,126 +386,136 @@ export async function makeShop(canvas) {
       box(j * (width / 2 - 0.022), 1.49, 0.222, 0.036, 2.95, 0.067, wood, g);
     box(0, 2.944, 0, width, 0.109, 0.56, wood, g);
   }
-  shelf(0, -1.778, 0, 7.44);
-  shelf(-4.27, 1.328, Math.PI / 2, 5.89);
-  shelf(4.27, 0.104, -Math.PI / 2, 3.8);
+  if (!market) shelf(0, -1.778, 0, 7.44);
+  if (!market) shelf(-4.27, 1.328, Math.PI / 2, 5.89);
+  if (!market) shelf(4.27, 0.104, -Math.PI / 2, 3.8);
   // Checkout faces the bakery so the player can see it on a right turn.
-  const till = group(3.75, 0, 3.51);
-  till.rotation.y = -Math.PI / 2;
-  box(0, 0.475, 0, 2.371, 0.95, 0.83, green, till, 0.045);
-  box(0, 0.975, 0, 2.493, 0.079, 0.948, wood, till, 0.014);
-  box(-0.431, 1.024, 0, 1.286, 0.035, 0.68, charcoal, till, 0.012);
-  for (let i of [-1, 1])
-    box(-0.43, 1.06, i * 0.361, 1.35, 0.067, 0.039, metal, till);
-  cyl(0.622, 1.168, 0.017, 0.041, 0.32, charcoal, till);
-  box(0.622, 1.353, 0.04, 0.572, 0.367, 0.063, charcoal, till, 0.016);
-  panel(
-    0.622,
-    1.353,
-    0.074,
-    0.539,
-    0.33,
-    "#193d33",
-    [
-      ["READY", 0.42, 0.23],
-      ["Tap to pay", 0.72, 0.126],
-    ],
-    till,
-  );
-  box(0, 2.569, 0, 2.474, 0.59, 0.118, metal, till, 0.031);
-  panel(
-    0,
-    2.569,
-    0.063,
-    2.439,
-    0.553,
-    "#124733",
-    [["03   CHECKOUT", 0.52, 0.46]],
-    till,
-  );
-  for (let i of [-1, 1])
-    box(i * 0.87, 3.544, 0, 0.023, 1.42, 0.023, metal, till);
-  panel(
-    0,
-    0.534,
-    0.421,
-    1.53,
-    0.39,
-    "#194d38",
-    [
-      ["HOLY FOODS", 0.47, 0.38, "bold"],
-      ["L I N C O L N   P A R K", 0.81, 0.105],
-    ],
-    till,
-  );
-  shade(3.75, 0.008, 3.51, 2, 3.3);
-  // Kraft shopping bags, checkout branding and small impulse goods.
-  for (let i = 0; i < 5; i++) {
-    const x = 0.14 - i * 0.042,
-      z = -0.21 - i * 0.042;
-    box(x, 1.235, z, 0.246, 0.414, 0.048, 0xc79354, till, 0.004);
-    mesh(
-      new T.TorusGeometry(0.051, 0.005, 5, 20, Math.PI),
-      0x935b25,
-      x,
-      1.44,
-      z,
+  function checkout(x, z, yaw, number, belt = charcoal) {
+    const till = group(x, 0, z);
+    till.rotation.y = yaw;
+    box(0, 0.475, 0, 2.371, 0.95, 0.83, green, till, 0.045);
+    box(0, 0.975, 0, 2.493, 0.079, 0.948, wood, till, 0.014);
+    box(-0.431, 1.024, 0, 1.286, 0.035, 0.68, belt, till, 0.012);
+    for (let i of [-1, 1])
+      box(-0.43, 1.06, i * 0.361, 1.35, 0.067, 0.039, metal, till);
+    cyl(0.622, 1.168, 0.017, 0.041, 0.32, charcoal, till);
+    box(0.622, 1.353, 0.04, 0.572, 0.367, 0.063, charcoal, till, 0.016);
+    panel(
+      0.622,
+      1.353,
+      0.074,
+      0.539,
+      0.33,
+      "#193d33",
+      [
+        ["READY", 0.42, 0.23],
+        ["Tap to pay", 0.72, 0.126],
+      ],
       till,
     );
-    if (i === 0)
-      panel(
+    box(0, 2.569, 0, 2.474, 0.59, 0.118, metal, till, 0.031);
+    panel(
+      0,
+      2.569,
+      0.063,
+      2.439,
+      0.553,
+      "#124733",
+      [["0" + number + "   CHECKOUT", 0.52, 0.46]],
+      till,
+    );
+    for (let i of [-1, 1])
+      box(i * 0.87, 3.544, 0, 0.023, 1.42, 0.023, metal, till);
+    panel(
+      0,
+      0.534,
+      0.421,
+      1.53,
+      0.39,
+      "#194d38",
+      [
+        ["HOLY FOODS", 0.47, 0.38, "bold"],
+        ["L I N C O L N   P A R K", 0.81, 0.105],
+      ],
+      till,
+    );
+    shade(x, 0.008, z, 3.3, 2);
+    // Kraft shopping bags, checkout branding and small impulse goods.
+    for (let i = 0; i < 5; i++) {
+      const x = (market ? -0.874 : 0.14) - i * 0.042,
+        z = -0.21 - i * 0.042;
+      box(x, 1.235, z, 0.246, 0.414, 0.048, 0xc79354, till, 0.004);
+      mesh(
+        new T.TorusGeometry(0.051, 0.005, 5, 20, Math.PI),
+        0x935b25,
         x,
-        1.26,
-        z + 0.026,
-        0.19,
-        0.097,
-        "#c49354",
+        1.44,
+        z,
+        till,
+      );
+      if (i === 0)
+        panel(
+          x,
+          1.26,
+          z + 0.026,
+          0.19,
+          0.097,
+          "#c49354",
+          [
+            ["HOLY", 0.27, 0.39, "bold", "#264634"],
+            ["FOODS", 0.71, 0.39, "bold", "#264634"],
+          ],
+          till,
+        );
+    }
+    if (!market) {
+      box(0, 1.692, -0.674, 2.44, 1.67, 0.048, wood, till);
+      box(0, 1.699, -0.638, 2.35, 1.57, 0.026, pine, till);
+      panel(
+        0,
+        1.941,
+        -0.617,
+        2.22,
+        0.67,
+        "#164433",
         [
-          ["HOLY", 0.27, 0.39, "bold", "#264634"],
-          ["FOODS", 0.71, 0.39, "bold", "#264634"],
+          ["Thank you", 0.42, 0.51, "italic bold"],
+          [
+            "F O R   S H O P P I N G   L O C A L",
+            0.84,
+            0.086,
+            "800",
+            "#ebc284",
+          ],
         ],
         till,
       );
+    }
+    for (let i = 0; i < 7; i++) {
+      box(
+        1.047,
+        1.102 + i * 0.027,
+        -0.123,
+        0.207,
+        0.026,
+        0.325,
+        packs[(i + 2) % 7],
+        till,
+      );
+    }
+    for (let i = 0; i < 6; i++)
+      box(
+        0.622 + ((i % 3) - 1) * 0.056,
+        1.062 + Math.floor(i / 3) * 0.03,
+        0.256,
+        0.052,
+        0.03,
+        0.024,
+        charcoal,
+        till,
+      );
   }
-  box(0, 1.692, -0.674, 2.44, 1.67, 0.048, wood, till);
-  box(0, 1.699, -0.638, 2.35, 1.57, 0.026, pine, till);
-  panel(
-    0,
-    1.941,
-    -0.617,
-    2.22,
-    0.67,
-    "#164433",
-    [
-      ["Thank you", 0.42, 0.51, "italic bold"],
-      ["F O R   S H O P P I N G   L O C A L", 0.84, 0.086, "800", "#ebc284"],
-    ],
-    till,
-  );
-  for (let i = 0; i < 7; i++) {
-    box(
-      1.047,
-      1.102 + i * 0.027,
-      -0.123,
-      0.207,
-      0.026,
-      0.325,
-      packs[(i + 2) % 7],
-      till,
-    );
-  }
-  for (let i = 0; i < 6; i++)
-    box(
-      0.622 + ((i % 3) - 1) * 0.056,
-      1.062 + Math.floor(i / 3) * 0.03,
-      0.256,
-      0.052,
-      0.03,
-      0.024,
-      charcoal,
-      till,
-    );
-
+  if (!market) checkout(3.75, 3.51, -Math.PI / 2, 3);
   // Terrazzo, timber ceiling and the storefront.
   const tile = paint(768, 768, (c, w, h) => {
     c.fillStyle = "#cebc9f";
@@ -519,55 +529,94 @@ export async function makeShop(canvas) {
     c.strokeRect(0, 0, w, h);
   });
   tile.wrapS = tile.wrapT = T.RepeatWrapping;
-  tile.repeat.set(10, 10);
-  box(
-    0,
-    -0.06,
-    2.1,
-    10,
-    0.12,
-    10,
-    new T.MeshStandardMaterial({ map: tile, roughness: 0.56 }),
-  );
-  for (const i of [-1, 1]) {
-    box(i * 4.62, 2, 2, 0.26, 4.44, 9, 0xc6b494);
-    box(0, 2.1, 2.17 + i * 4.362, 9.3, 4.4, 0.13, 0xe1ccaa);
-  }
-  box(0, 4.25, 2.2, 9.21, 0.09, 9, cream).castShadow = false;
-  for (let i = -2; i <= 6; i++) {
-    box(0, 4.093, i, 9.4, 0.18, 0.146, wood).castShadow = false;
-    if (i % 2 === 0)
-      for (let k of [-1, 1]) box(k * 1.94, 3.956, i, 2.21, 0.023, 0.09, warm);
-  }
-  for (let i = -2; i <= 2; i++) {
+  let displays;
+  if (market) {
+    sun.position.set(-11, 28, 23);
+    sun.target.position.set(0, 0, 15);
+    world.add(sun.target);
+    Object.assign(sun.shadow.camera, {
+      left: -30,
+      right: 30,
+      top: 30,
+      bottom: -30,
+      far: 69,
+    });
+    sun.shadow.normalBias = 0.019;
+    hemi.intensity = 1.62;
+    displays = await market({
+      renderer,
+      world,
+      still,
+      group,
+      mat,
+      mesh,
+      box,
+      cyl,
+      oval,
+      shade,
+      paint,
+      panel,
+      metal,
+      wood,
+      warm,
+      tile,
+      shelf,
+      rng,
+      lamp,
+      checkout,
+      loaves,
+    });
+  } else {
+    tile.repeat.set(10, 10);
     box(
-      i * 1.75,
-      2.153,
-      6.37,
-      1.703,
-      3.02,
-      0.04,
-      new T.MeshBasicMaterial({ color: 0xfdf4d5 }),
+      0,
+      -0.06,
+      2.1,
+      10,
+      0.12,
+      10,
+      new T.MeshStandardMaterial({ map: tile, roughness: 0.56 }),
     );
-    box(i * 1.75, 1.02, 6.305, 1.703, 0.776, 0.057, 0x92ac75);
-    box(i * 1.75, 2.155, 6.26, 0.034, 3.058, 0.066, pine);
-  }
-  for (let h of [0.643, 1.366, 2.987, 3.677])
-    box(0, h, 6.242, 8.925, 0.058, 0.094, green);
-  for (const x of [-3.72, 3.74, -2.163, 2.134]) {
-    cyl(x, 0.303, 5.572, 0.322, 0.593, 0xb0643e, still, 0.238);
-    for (let i = 0; i < 21; i++) {
-      const a = rng() * Math.PI * 2;
-      const leaf = oval(
-        x + 0.236 * Math.cos(a),
-        0.966 + rng() * 0.49,
-        5.572 + 0.234 * Math.sin(a),
-        0.119,
-        0.61,
-        0.038,
-        [0x316030, 0x58823a, 0x153f2a][i % 3],
+    for (const i of [-1, 1]) {
+      box(i * 4.62, 2, 2, 0.26, 4.44, 9, 0xc6b494);
+      box(0, 2.1, 2.17 + i * 4.362, 9.3, 4.4, 0.13, 0xe1ccaa);
+    }
+    box(0, 4.25, 2.2, 9.21, 0.09, 9, cream).castShadow = false;
+    for (let i = -2; i <= 6; i++) {
+      box(0, 4.093, i, 9.4, 0.18, 0.146, wood).castShadow = false;
+      if (i % 2 === 0)
+        for (let k of [-1, 1]) box(k * 1.94, 3.956, i, 2.21, 0.023, 0.09, warm);
+    }
+    for (let i = -2; i <= 2; i++) {
+      box(
+        i * 1.75,
+        2.153,
+        6.37,
+        1.703,
+        3.02,
+        0.04,
+        new T.MeshBasicMaterial({ color: 0xfdf4d5 }),
       );
-      leaf.rotation.set(0.55 * Math.sin(a), -a, -0.55 * Math.cos(a));
+      box(i * 1.75, 1.02, 6.305, 1.703, 0.776, 0.057, 0x92ac75);
+      box(i * 1.75, 2.155, 6.26, 0.034, 3.058, 0.066, pine);
+    }
+    for (let h of [0.643, 1.366, 2.987, 3.677])
+      box(0, h, 6.242, 8.925, 0.058, 0.094, green);
+    for (const x of [-3.72, 3.74, -2.163, 2.134]) {
+      cyl(x, 0.303, 5.572, 0.322, 0.593, 0xb0643e, still, 0.238);
+      for (let i = 0; i < 21; i++) {
+        const a = rng() * Math.PI * 2;
+        const leaf = oval(
+          x + 0.236 * Math.cos(a),
+          0.966 + rng() * 0.49,
+          5.572 + 0.234 * Math.sin(a),
+          0.119,
+          0.61,
+          0.038,
+          [0x316030, 0x58823a, 0x153f2a][i % 3],
+        );
+        leaf.rotation.set(0.55 * Math.sin(a), -a, -0.55 * Math.cos(a));
+      }
     }
   }
   // Merge static geometry per material. Movable loaves stay separate.
@@ -650,6 +699,7 @@ export async function makeShop(canvas) {
   }
   renderer.autoClear = false;
   return {
+    displays,
     renderer,
     world,
     overlay,

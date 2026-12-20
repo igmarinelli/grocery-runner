@@ -2,16 +2,15 @@ import { textCost, tipCost } from "./market-data.js";
 
 // This is the provisional total the player can know while shopping.
 // The paid receipt remains authoritative for all end-of-run changes.
-export const packedValue = 25;
-export function shoppingPoints(count, asked, tip = null) {
-  let total = packedValue * count - (tip ? tipCost : 0);
+export function shoppingPoints(credit, asked, tip = null) {
+  let total = credit - (tip ? tipCost : 0);
   for (const p of asked) total -= textCost(p.family);
   return total;
 }
 export function signed(value) {
   return (value < 0 ? "−" : value > 0 ? "+" : "") + Math.abs(value);
 }
-export function settlement({ deductions, bonus }) {
+export function settlement({ deductions, bonus, surprises = [] }) {
   // Events already shown while shopping stay off the list of new charges.
   // Never judge individual products before the home reaction.
   const paid = [],
@@ -26,6 +25,7 @@ export function settlement({ deductions, bonus }) {
     ].includes(cause);
     (atTill ? paid : home).push([cause, -cost]);
   }
+  home.push(...surprises);
   return { paid, home };
 }
 
@@ -77,7 +77,7 @@ export function pointFeed(message) {
       const what =
         others.length === 2
           ? others.map(([cause]) => cause).join(" · ")
-          : others.length + " more deductions";
+          : others.length + " more adjustments";
       show(
         what,
         others.reduce((sum, [, n]) => sum + n, 0),

@@ -1,3 +1,4 @@
+import {goods,basketPoints} from "./game/market-data.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -149,7 +150,8 @@ test("players can rename without losing records or claiming another player's nam
   assert.equal(result.status, 200);
   const win = await result.json();
   assert.ok(win.ms >= 310000);
-  assert.equal(win.points, attempt.items.length * 25 + win.bonus - 25);
+  const order = attempt.items.map(n => goods.find(p => p.name === n));
+  assert.equal(win.points, basketPoints(order, order) + win.bonus - 25);
   assert.equal(win.global.place, 1);
   assert.equal(win.global.total, 1);
   assert.equal(win.challenge, "/challenge/" + attempt.id);

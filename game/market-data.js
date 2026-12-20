@@ -348,6 +348,19 @@ export function makeList(history = [], rand = Math.random, targetSize) {
     })
     .sort((a, b) => a.station - b.station);
 }
+// Price the request, not the package. A hidden variety must never leak
+// through the points animation. Matching only by family is provisional.
+export function requestValue(p) {
+  if (p.family === "Steak") return 50;
+  if (p.family === "Bread") return 30;
+  if (p.family === "Apples" || p.family === "Cheese" || p.kind === "frozen") return 25;
+  if (p.kind === "can") return 10;
+  return 20;
+}
+export function basketPoints(list, basket) {
+  const packed = new Set(basket.map(p => p.family));
+  return list.reduce((sum,p) => sum + (packed.has(p.family) ? requestValue(p) : 0), 0);
+}
 export const tipCost = 25;
 export const textCost=(family)=>["Apples","Cheese"].includes(family)?5:10;
 export function review(
@@ -380,17 +393,20 @@ export function review(
   for (const p of missed) deduct("Missing " + label(p), 125);
   const gifts=extra.filter(p=>p.kind==="flowers"||p.kind==="candle");
   const impulse=extra.filter(p=>!gifts.includes(p));
-  for (const p of impulse) deduct("Extra " + productName(p), 65);
-  deduct("Gifts · no points",25*gifts.length);
+  // Preserve the previous net impulse cost now that extras earn nothing.
+  for (const p of impulse) deduct("Extra " + productName(p), 40);
+  const surprises = [...new Set(gifts.map(p=>p.kind))].map(kind =>
+    [kind === "flowers" ? "Surprise flowers" : "Surprise candle", 25]);
+  const giftBonus = surprises.reduce((sum,[,value])=>sum+value,0);
   deduct("Clerk tip", tip ? tipCost : 0);
   deduct("Texts", Array.isArray(asks) ? asks.reduce((total,f)=>total+textCost(f),0) : asks * 10);
   deduct("Freezer left open", open ? 15 : 0);
   deduct("Cooler left open",beerOpen?15:0);
   deduct("Wet floor", wetCrossings>0?10:0);
   deduct("Paper bag", bag ? 0 : 1);
-  const items = basket.length * 25,
+  const items = basketPoints(list, basket),
     bonus = Math.round(
-      (1150 - list.length * 25) *
+      (1150 - basketPoints(list, list)) *
         Math.pow(
           Math.min(1, (31 + list.length * 4.9) / Math.max(1, seconds)),
           1.18,
@@ -398,11 +414,11 @@ export function review(
     );
   const score = Math.max(
     0,
-    items + bonus - deductions.reduce((sum, [, n]) => sum + n, 0),
+    items + bonus + giftBonus - deductions.reduce((sum, [, n]) => sum + n, 0),
   );
   return {
     win: missed.length === 0 && wrong.length === 0,
-    gifts, impulse,
+    gifts, impulse, surprises, giftBonus,
     items,
     bonus,
     deductions,

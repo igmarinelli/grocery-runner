@@ -3,7 +3,7 @@ import {results} from "./results.js";
 import { remainingSeconds } from "./clock.js";
 import { approachLane } from "./checkout.js";
 import { warning as wetFloorWarning } from "./wet-floor.js";
-import { pointFeed, shoppingPoints, signed, packedValue, settlement } from "./point-feed.js";
+import { pointFeed, shoppingPoints, signed, settlement } from "./point-feed.js";
 import {assignment,chooseReaction,greetings,nextButcherLine} from "./reactions.js";
 import {makeGroundCues,routeColors,routeSymbols,cueRange} from "./ground-cues.js";
 import {makePressure} from "./pressure.js";
@@ -18,7 +18,7 @@ import {
   makeList,
   review,
   money, textCost, tipCost,
-  label, productName,
+  label, productName, basketPoints,
   free,
 } from "./market-data.js";
 import { radar } from "./paths.js";
@@ -200,7 +200,7 @@ export function errand({
           "</div>",
       )
       .join("");
-    const total = shoppingPoints(n, asked, tip) - wetCrossings * 10;
+    const total = shoppingPoints(basketPoints(list, contents()), asked, tip) - wetCrossings * 10;
     earned.classList.toggle("negative", total < 0);
     earned.innerHTML =
       "<span>" + n + " in basket</span> <strong>" + signed(total) + " pts</strong>";
@@ -431,6 +431,7 @@ export function errand({
     const rows = [
       ["Basket", r.items],
       ["Time bonus", r.bonus],
+      ...r.surprises,
       ...r.deductions.map(([what, cost]) => [what, -cost]),
     ];
     ui.receipt.innerHTML =
@@ -458,7 +459,11 @@ export function errand({
       showScore();
       if(r.win)fx()?.tone(352,704,0.38);
       else fx()?.gameOver();
-    },reaction,()=>points.stage(home));
+    },reaction,()=>{
+      const charges = home.slice(0, home.length - r.surprises.length);
+      points.stage(charges);
+      for (const gift of r.surprises) points.show(...gift, 4);
+    });
   }
   function payment(bag) {
     const total=money(contents().reduce((s,p)=>s+p.cents,0));
@@ -527,8 +532,10 @@ export function errand({
     const idx = slots.indexOf(null);
     if (idx < 0) return;
     const p = hand;
+    const before = basketPoints(list, contents());
     slots[idx] = p;
-    points.show("Packed · " + productName(p), packedValue);
+    const gain = basketPoints(list, contents()) - before;
+    if (gain) points.show("Packed · " + productName(p), gain);
     hand = null;
     const point = new T.Vector3(
       ((idx % 4) - 1.5) * 0.094,
@@ -557,9 +564,10 @@ export function errand({
             : 0.233,
     );
     fx()?.drop(0.17);
+    goal();
+    if (!gain) return;
     fx()?.tone(698, 698, 0.2, 0.031, 0.18);
     fx()?.tone(1046, 1046, 0.24, 0.026, 0.26);
-    goal();
     if(!fastPick && elapsed<=35 && list.length-remaining.length>=3){
       fastPick=true;
       points.show("3 picks in 35s","Quick hands");
@@ -574,8 +582,10 @@ export function errand({
       if (hand) stow();
       else if (hover) {
         const p = hover;
+        const before = basketPoints(list, contents());
         slots[slots.indexOf(p)] = null;
-        points.show("Removed · " + productName(p), -packedValue);
+        const loss = basketPoints(list, contents()) - before;
+        if (loss) points.show("Removed · " + productName(p), loss);
         take(p, false);
       }
       return;

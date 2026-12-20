@@ -2,7 +2,7 @@ import {silentBrowser} from "./silent-browser.mjs";
 import { pathToFileURL } from "node:url";
 import { strict as assert } from "node:assert";
 import { butcherLines, greetings } from "./reactions.js";
-import { goods, counters, lanes } from "./market-data.js";
+import { goods, counters, lanes, basketPoints } from "./market-data.js";
 const browser = await silentBrowser({
   channel: "chrome",
   args:
@@ -294,11 +294,13 @@ try {
   await p.click("#yes");
   await visit(counters[5].products[0]);
   await key("r");
+  const balance = Number((await p.textContent("#earned strong")).replace("−","-").split(" ")[0]);
   for (let i = 0; i < order.length; i++) {
     await pick(order[i]);
-    assert.match(
-      await p.textContent("#earned"),
-      new RegExp("\\+" + (i + 1) * 25 + " pts"),
+    const expected = balance + basketPoints(order, order.slice(0, i + 1));
+    assert.equal(
+      Number((await p.textContent("#earned strong")).replace("−","-").split(" ")[0]),
+      expected,
     );
   }
   await snap("basket");

@@ -1,8 +1,10 @@
 import { remainingSeconds } from "./clock.js";
 import { review } from "./market-data.js";
-// List contents have no effect on a clean run's time bonus.
+// Use a consistent representative list for each practice target.
 export function practiceRows(size, targets){
-  const example=Array.from({length:size},(_,family)=>({family}));
+  const example=Array.from({length:size},(_,i)=>({
+    family:["Steak","Bread","Apples","Cheese"][i] ?? i, kind:i===4?"can":"box"
+  }));
   // Some older seeds predate the deadline. Even with both time pickups,
   // runs past seven minutes cannot finish.
   return targets.filter(t => remainingSeconds(t.ms / 1000, 2) > 0).map(({nickname,ms})=>({

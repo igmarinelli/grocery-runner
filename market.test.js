@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  basketPoints,
   makeList,
   counters,
   goods,
@@ -81,12 +82,16 @@ test("apple texts cost five, steak and bread ten each",()=>{
   assert.equal(score([])-score(["Apples"]),5);
   assert.equal(score([])-score(["Bread","Steak","Apples"]),25);
 });
-test("gifts and beer never appear on lists and gifts are neutral",()=>{
+test("gifts and beer never appear on lists and gifts only pay once per category at home",()=>{
   for(let i=0;i<100;i++) assert.ok(makeList().every(p=>![8,9,10].includes(p.station)));
   const l=makeList();
   const g=goods.find(p=>p.kind==="flowers"),c=goods.find(p=>p.kind==="candle"),b=goods.find(p=>p.kind==="beer");
   const run=(...items)=>review(l,[...l,...items],36);
-  assert.equal(run().score,run(g,c).score);
+  assert.equal(run().score,1150);
+  assert.equal(run(g,c).score,1200);
+  assert.equal(run(g,g,c,c).score,1200);
+  assert.equal(run(g,c).items, run().items);
+  assert.equal(run(b).score,run().score-40);
   assert.ok(run(g,c,b).win);
   assert.equal(run(b,b).win,true);
 });
@@ -122,7 +127,7 @@ test("only missing or incorrect requests fail checkout, even at zero points", ()
   };
   const full = review(list,[...extra,...list],298,charges);
   assert.equal(full.win,true);
-  assert.equal(full.score,0);
+  assert.equal(full.score, Math.max(0,full.items+full.bonus-8*40-96));
   assert.equal(full.extra.length,extra.length);
   for (const p of list) {
     const rest = list.filter(q => q !== p);
@@ -148,4 +153,18 @@ test("the two yogurts are adjacent in Dairy and only the named type counts", () 
   assert.equal(review([greek], [plain], 60).win, false);
   assert.deepEqual(counters.find(s=>s.kind==="chiller").products.map(label),
     ["Eggs","Cut broccoli","Cut cauliflower","Strawberries","Orange juice"]);
+});
+
+test("only the first requested family is credited and the last removal reverses it", () => {
+  const [steak, bread, beans, spare, beer, gift] =
+    ["Ribeye","Sourdough","Black beans","Rye bread","Pilsner","Pink daisies"].map(n=>goods.find(p=>p.name===n));
+  const order = [steak, bread, beans];
+  const points = (...items) => basketPoints(order,items);
+  assert.equal(points(beer,gift),0);
+  assert.equal(points(steak),50);
+  assert.equal(points(steak,spare),80);
+  assert.equal(points(steak,spare,bread,beans,beer,gift),90);
+  assert.equal(points(steak,bread,beans),90);
+  assert.equal(points(steak,beans),60);
+  assert.equal(review(order,order,30).score,1150);
 });

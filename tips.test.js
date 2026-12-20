@@ -31,7 +31,7 @@ test("a single tip stacks with texts and is deducted once before the till", () =
   const order = [cheese];
   const tip = cheese.family;
   assert.equal(shoppingPoints(0, [], tip), -25);
-  assert.equal(shoppingPoints(1, order, tip), -5);
+  assert.equal(shoppingPoints(25, order, tip), -5);
   const r = review(order,order,50,{asks:["Cheese"],tip});
   assert.equal(r.win,true);
   assert.equal(r.score,review(order,order,50).score-30);

@@ -8,4 +8,4 @@ Automated browser sessions must use game/silent-browser.mjs. Never route tests t
 
 Use an isolated remote browser for automated playtests. Keep audio muted, including synthesized speech. Do not take control of the developer's desktop or mouse. Keep test camera hooks out of public releases.
 
-Commit and push coherent, tested steps to GitHub. Include the reason for each change and record verification and gaps. Keep [Project memory](docs/Project-memory.md) in sync with the single GitHub Wiki Home page. Update both when project rules, decisions, or reusable lessons change. Keep keys, private references, licensed sound files, and temporary preview URLs out of published history.
+Commit and push coherent, tested steps to GitHub. Include the reason for each change and record verification and gaps. Keep [Project memory](wiki/README.md) as one Markdown summary in the repository’s wiki/ folder. Update it when project rules, decisions, or reusable lessons change. Keep keys, private references, licensed sound files, and temporary preview URLs out of published history.

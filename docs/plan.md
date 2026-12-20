@@ -4,7 +4,7 @@
 
 Start with one store, a changing list of 8–12 groceries and one moment of doubt at the bread counter. A passing shopper jokes about your speed. You can spend five or ten points to text your wife or trust your memory. The clock stops at payment. The kitchen decides if that time counts.
 
-See [Project memory](Project-memory.md) for current decisions and open work. This plan includes design targets and early estimates.
+See [Project memory](../wiki/README.md) for current decisions and open work. This plan includes design targets and early estimates.
 
 ## 1. Lock the store before dressing the shelves
 

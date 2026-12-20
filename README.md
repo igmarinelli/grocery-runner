@@ -4,7 +4,7 @@ I turned my weekend grocery run into a browser race. There’s just one catch. M
 
 ![Holy Foods bakery material study made in Blender](frames/bakery.png)
 
-**Playable solo prototype** · [Project memory](docs/Project-memory.md) · [Game and engineering plan](docs/plan.md) · [Generated art and prompts](docs/art-prompts.md)
+**Playable solo prototype** · [Project memory](wiki/README.md) · [Game and engineering plan](docs/plan.md) · [Generated art and prompts](docs/art-prompts.md)
 
 ## Play the market
 
@@ -14,7 +14,7 @@ Choose a nickname or shuffle a suggestion. Press Play to receive the list, then 
 
 Move with WASD, hold Shift to sprint and aim with the mouse. R opens or closes cold cases. E takes the exact highlighted item. Look deliberately down and press E to pack it for 25 provisional points. Move the pointer across the basket and press E to retrieve an item. Move past the rim to look up, aim at its display and press E to return it. The basket holds 16 items. Answer the bag question, then pay to stop the clock. Each list length has its own local best time for correct runs.
 
-Both long sides of each grocery aisle and the end displays have individual stock. The scenery on high rear shelves behind counters is decorative. Staff and shoppers use animated expressions. Sunny restocks a shelf near Wellness. Joy serves all four registers. The game uses Web Audio, captions and browser speech when recorded lines are unavailable. M toggles mute. The kitchen uses a short animated sequence. See the [project memory](docs/Project-memory.md) for what still needs work.
+Both long sides of each grocery aisle and the end displays have individual stock. The scenery on high rear shelves behind counters is decorative. Staff and shoppers use animated expressions. Sunny restocks a shelf near Wellness. Joy serves all four registers. The game uses Web Audio, captions and browser speech when recorded lines are unavailable. M toggles mute. The kitchen uses a short animated sequence. See the [project memory](wiki/README.md) for what still needs work.
 
 To edit the staff models, run `blender -b --factory-startup --python-exit-code 1 --python art/staff.py -- dist/art`. Open **dist/art/Staff.blend**. The exporter updates **game/assets/Staff.glb**. The produce sign uses `blender -b --factory-startup --python-exit-code 1 --python art/orchard.py -- game/assets/Orchard.jpg large`. Add `gpu` for NVIDIA Cycles.
 

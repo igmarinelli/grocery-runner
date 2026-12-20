@@ -1,6 +1,6 @@
 # Grocery Runner · project memory
 
-This is the single handoff for this game and the starting checklist for a second one. The [repository copy](https://github.com/igmarinelli/grocery-runner/blob/main/docs/Project-memory.md) and Wiki Home should match. Keep decisions here, technical detail in the [build plan](https://github.com/igmarinelli/grocery-runner/blob/main/docs/plan.md), and implementation history in [commits](https://github.com/igmarinelli/grocery-runner/commits/main). Later explicit decisions supersede early brainstorms.
+This is the single handoff for this game and the starting checklist for a second one. Keep one summary of decisions in this folder, technical detail in the [build plan](https://github.com/igmarinelli/grocery-runner/blob/main/docs/plan.md), and implementation history in [commits](https://github.com/igmarinelli/grocery-runner/commits/main). Later explicit decisions supersede early brainstorms.
 
 ## The game we chose
 

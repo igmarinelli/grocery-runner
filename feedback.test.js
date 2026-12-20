@@ -50,6 +50,13 @@ test("holding a product opens the basket earlier and stowing keeps it open", () 
   assert.equal(isBasketOpen(false, -.56),false);
 });
 
+test("looking at the ceiling cannot arm the basket above the highest shelf", () => {
+  const peak = carryThreshold(1.15);
+  assert.equal(peak, carryThreshold(0.55));
+  assert.equal(isBasketOpen(false, 1.15 - 55 * .0045, peak), false);
+  assert.equal(isBasketOpen(false, 0.55 - 46 * .0045, peak), true);
+});
+
 test("hand, rim and basket transfers stay clear in all sixteen slots", (t) => {
   const previous = globalThis.matchMedia;
   globalThis.matchMedia = () => ({ matches: false });

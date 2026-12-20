@@ -527,6 +527,10 @@ export function errand({
       beerTexted=true;
       notify("Baby, why are you taking so long?");
     }
+    // A held item has no visible slot cursor. Start its exit gesture at
+    // the center even when it came from the bottom row of a full basket.
+    hover = null;
+    cursor.set(0, 0);
     hand = p;
     motion.transfer(
       m,
@@ -553,6 +557,7 @@ export function errand({
     const gain = basketPoints(list, contents()) - before;
     if (gain) points.show("Packed · " + productName(p), gain);
     hand = null;
+    cursor.set(0, 0);
     const point = new T.Vector3(
       ((idx % 4) - 1.5) * 0.094,
       0.153,
@@ -673,22 +678,17 @@ export function errand({
     fx()?.touch();
   }
   function aim(dx, dy) {
-    if (!down) return false;
-    // With an item in hand there is no slot cursor. A long downward
-    // sweep must not carry the hidden pointer through the lower rim.
-    if (hand) {
-      cursor.y = Math.min(0, cursor.y + dy);
-      if (cursor.y > -70) return true;
-      down = false;
-      return false;
-    }
-    cursor.x+=dx;
-    cursor.y+=dy;
-    if(inBasket(cursor.x,cursor.y,innerHeight))return true;
-    down=false;
-    hover=null;
+    cursor.x += dx;
+    // Ignore downward overshoot on pickup, but let the player sweep up
+    // or sideways to leave without packing the held item.
+    cursor.y = hand ? Math.min(0, cursor.y + dy) : cursor.y + dy;
+    return (!hand || cursor.y > -70) && inBasket(cursor.x, cursor.y, innerHeight);
+  }
+  function leaveBasket() {
+    down = false;
+    hover = null;
+    cursor.set(0, 0);
     displays.highlight(null);
-    return false;
   }
   const lookDirection = new T.Vector3();
   const clamp = T.MathUtils.clamp;
@@ -898,6 +898,7 @@ export function errand({
     control,
     freezer,
     aim,
+    leaveBasket,
     update,
     free,
     get lane() {

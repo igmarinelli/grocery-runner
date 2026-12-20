@@ -289,7 +289,8 @@ async function run() {
       }
       renderer.shadowMap.needsUpdate = true;
       inHand = stored = focus = null;
-      asked = down = false;
+      asked = down = releasedForBasket = unlockedLook = false;
+      canvas.style.cursor = "";
       air = v = 0;
       yaw = 0;
       pitch = -0.13;
@@ -365,6 +366,7 @@ async function run() {
     );
   }
   function pause() {
+    if (mode === "play") leaveBasket(false);
     if (mode === "play")
       dialog(
         "pause",
@@ -517,13 +519,19 @@ async function run() {
     }
     if (focus) carry(focus);
   }
+  function leaveBasket(recapture = true) {
+    if (!market?.down) return;
+    market.leaveBasket();
+    pitch = -0.24;
+    motion.leaveBasket(pitch);
+    down = releasedForBasket = drag = false;
+    canvas.style.cursor = "";
+    unlockedLook = true;
+    if (recapture) capture();
+  }
   function aim(dx, dy) {
     if (market?.down) {
-      if (market.aim(dx, dy)) return;
-      pitch = -0.24;
-      motion.leaveBasket(pitch);
-      unlockedLook=true;
-      capture();
+      if (!market.aim(dx, dy)) leaveBasket();
       return;
     }
     yaw -= dx * 0.0023;
@@ -766,6 +774,10 @@ async function run() {
       return;
     }
     e.preventDefault();
+    if (e.code === "ArrowUp" && market?.down) {
+      leaveBasket();
+      return;
+    }
     keys.add(e.code);
     if (e.code === "KeyE") action();
     if (e.code === "KeyR") market?.freezer();
@@ -793,6 +805,11 @@ async function run() {
       if(mode!=="play"||market?.down){document.exitPointerLock();return}
       unlockedLook=false;
     }else if(!releasedForBasket && !unlockedLook)pause();
+  });
+  // Pointer lock is off in the basket. The OS cursor can reach the edge
+  // of the tab before the crosshair reaches the rim, ending mouse deltas.
+  document.addEventListener("mouseleave", () => {
+    if (mode === "play" && !document.pointerLockElement) leaveBasket(false);
   });
   addEventListener("mousemove", (e) => {
     if (mode === "play" && (document.pointerLockElement === canvas || drag || market?.down || unlockedLook))

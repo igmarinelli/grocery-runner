@@ -2,7 +2,7 @@ import {silentBrowser} from "./silent-browser.mjs";
 import { pathToFileURL } from "node:url";
 import { strict as assert } from "node:assert";
 import { butcherLines, greetings } from "./reactions.js";
-import { goods, counters, lanes, basketPoints } from "./market-data.js";
+import { goods, counters, lanes, basketPoints, productName } from "./market-data.js";
 const browser = await silentBrowser({
   channel: "chrome",
   args:
@@ -32,6 +32,9 @@ const move = async (x, y) =>
     [x, y],
   );
 const at = async (x, z, rot = 0, pitch = -0.165) => {
+  // Exit basket mode before positioning the camera at a new shelf.
+  // An eye-level shelf can still fall within the last carry threshold.
+  if ((await state()).down) await key("ArrowUp");
   await p.evaluate(
     (args) => window.inspectMarket.at(...args),
     [x, z, rot, pitch],
@@ -91,7 +94,7 @@ async function pick(q) {
     await key("e");
     await wait(360);
   }
-  await see(q.name);
+  await see(productName(q));
   await key("e");
   if (q.kind === "meat") {
     await p.waitForSelector("#dialog.conversation:visible");
@@ -103,7 +106,7 @@ async function pick(q) {
   }
   await see("Look down");
   await move(0, 520);
-  await see("Put " + q.name);
+  await see("Put " + productName(q));
   await key("e");
   await wait(280);
 }
@@ -187,7 +190,7 @@ try {
       await key("r");
       await wait(380);
     }
-    await see(q.name);
+    await see(productName(q));
     assert.equal((await state()).focus, facing(q).id);
   }
   for (const station of [6, 7])
@@ -225,7 +228,7 @@ try {
       for (const d of [1.73, 1.24, 2.1, 1.03, 1.5, 0.84, 2.44, 2.64]) {
         for (const y of [1.602, 1.21]) {
           for (const offset of [0, 0.038, -0.023]) {
-            for (const w of [0, 0.29, -0.29, 0.57, -0.57, 0.96, -0.96]) {
+            for (const w of [0, 0.29, -0.29, 0.57, -0.57, 0.96, -0.96, 1.24, -1.24, 1.52, -1.52]) {
               if (ray(id, x + d * dx + w * dz, y, z + d * dz + w * dx, offset))
                 return false;
             }
@@ -367,8 +370,39 @@ try {
   await key("e");
   await see("Put ");
   assert.match(await p.textContent("#earned"), /15 in basket/);
+  // The hidden cursor must not inherit the bottom-right slot's offset.
+  const exit = async () => {
+    await p.waitForFunction(() => !window.inspectMarket.state.down);
+    assert.equal((await state()).mode, "play");
+  };
+  await move(0, -80);
+  await exit();
+  await see("Look down");
+  await move(0, -900);
+  await wait(100);
+  await move(0, 55);
+  await wait(140);
+  assert.ok((await state()).pitch > 0.8);
+  assert.equal((await state()).down, false);
+  await move(0, 375);
+  await see("Put ");
   await key("e");
   await wait(350);
+  assert.match(await p.textContent("#earned"), /16 in basket/);
+  for (const [x, y] of [[-260, 0], [260, 0], [0, -170], [0, 210]]) {
+    await move(x, y);
+    await exit();
+    await move(0, 520);
+    await see("Move past the rim");
+  }
+  await key("ArrowUp");
+  await exit();
+  await move(0, 520);
+  await see("Move past the rim");
+  await key("Escape");
+  await p.waitForSelector("#dialog:visible");
+  await p.click("#yes");
+  await exit();
   assert.match(await p.textContent("#earned"), /16 in basket/);
   const assigned = await openLane();
   assert.notEqual(assigned.number, firstLane.number);

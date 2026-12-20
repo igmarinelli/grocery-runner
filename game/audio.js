@@ -1,5 +1,39 @@
+import { gameOverClip, lounge, roomMix } from "./lounge.js";
+import { pickReply, replies } from "./replies.js";
 import { murmur } from "./murmur.js";
 import { speechMotion } from "./expression.js";
+// A springy upward scoop, four bell strikes and a tiny answering sparkle.
+// A single buffer keeps the attack and every beat sample-accurate even
+// when the frame that collects the badge takes a long time to render.
+function minuteChime(ctx) {
+  const hz = 22050;
+  const buffer = ctx.createBuffer(1, Math.round(hz * 0.96), hz);
+  const out = buffer.getChannelData(0);
+  for (const [at, pitch, length, volume, scoop] of [
+    [0, 392, 0.139, 0.112, 0.62],
+    [0.064, 523.25, 0.227, 0.143, 0.063],
+    [0.151, 659.26, 0.241, 0.138, 0.048],
+    [0.233, 783.99, 0.248, 0.131, 0.042],
+    [0.355, 1046.5, 0.553, 0.146, 0.052],
+    [0.359, 523.25, 0.392, 0.052, 0.037],
+    [0.501, 1318.51, 0.27, 0.051, 0.019],
+    [0.574, 1567.98, 0.362, 0.048, 0.019],
+  ]) {
+    const start = Math.round(at * hz);
+    let phase = 0;
+    for (let i = 0; i < length * hz; i++) {
+      const t = i / hz;
+      const shape = Math.min(1, t / 0.005, (length - t) / 0.041);
+      const envelope = shape * Math.exp(-3.15 * t / length);
+      phase += (2 * Math.PI * pitch / hz) * (1 - scoop * Math.exp(-t * 93));
+      const ring = 0.25 * Math.sin(2.003 * phase) + 0.11 * Math.sin(3 * phase);
+      out[start + i] += volume * envelope *
+        (Math.sin(phase) + Math.exp(-t * 14) * ring);
+    }
+  }
+  return buffer;
+}
+
 // The store soundscape starts after the first gesture. All sounds are generated locally or bundled.
 export function makeAudio(ctx) {
   const master = ctx.createGain();
@@ -8,7 +42,20 @@ export function makeAudio(ctx) {
     focused = document.hasFocus(),
     inside = false;
   const audible = () => !muted && focused && !document.hidden;
-  let clip, voice, utterance;
+  let clip, voice, utterance, lastReply, replyTimer, replyCaption;
+  function showReply(text) {
+    if (!replyCaption) {
+      replyCaption = document.createElement("div");
+      replyCaption.id = "playerReply";
+      replyCaption.setAttribute("role", "status");
+      const who = document.createElement("strong");
+      who.textContent = "You";
+      replyCaption.append(who,document.createElement("span"));
+      document.body.append(replyCaption);
+    }
+    replyCaption.lastElementChild.textContent = text;
+    replyCaption.hidden = false;
+  }
   // Voice clips and system speech are outside Web Audio. Lower only the
   // room underneath dialogue, leaving action and phone sounds untouched.
   const store = ctx.createGain();
@@ -20,6 +67,9 @@ export function makeAudio(ctx) {
       on ? 0.034 : 0.34,
     );
   function stopSpeech() {
+    clearTimeout(replyTimer);
+    replyTimer = null;
+    if (replyCaption) replyCaption.hidden = true;
     if (!voice) return;
     voice.stop();
     voice = null;
@@ -33,27 +83,43 @@ export function makeAudio(ctx) {
       window.speechSynthesis?.cancel();
     }
   }
-  function speak(i, text, speaker) {
-    if (!audible()) return;
-    stopSpeech();
-    const cue = (voice =
-      i === 8 || (i >= 36 && i <= 40) ? { start() {}, end() {}, stop() {} } : speechMotion(i === 9 || (i >= 41 && i <=45) ? 6 : i === 10 || i === 11 ? 7 : i, text));
+  // The actual media end, never a duration estimate, unlocks a reply.
+  // Reserve the short conversational pause so a nearby shopper waits.
+  function speak(i, text, speaker, answer) {
+    if (!audible() || voice || replyTimer) return;
+    const player = replies.has(i);
+    const offscreen = player || i === 8 || (i >= 36 && i <= 40);
+    const actor = i === 9 || (i >= 41 && i <= 45) ? 6 : i === 10 || i === 11 ? 7 : i;
+    const cue = voice = offscreen ? {start(){},end(){},stop(){}} : speechMotion(actor,text);
+    let started = false;
     const start = () => {
       if (voice !== cue || !audible()) return;
+      started = true;
+      if (player) {
+        lastReply = i;
+        showReply(text);
+      }
       cue.start();
       duck(true);
     };
-    const end = () => {
+    const end = (success = true) => {
       if (voice !== cue) return;
+      if (player && replyCaption) replyCaption.hidden = true;
       cue.end();
       clip = voice = utterance = null;
       duck(false);
+      if (success && started && answer && inside && audible()) {
+        replyTimer = setTimeout(() => {
+          replyTimer = null;
+          if (inside && audible()) speak(answer, replies.get(answer), 0);
+        }, 190);
+      }
     };
     function fallback() {
       if (voice !== cue || !audible() || utterance) return;
       clip = null;
       if (!window.speechSynthesis) {
-        end();
+        end(false);
         return;
       }
       const u = new SpeechSynthesisUtterance(text);
@@ -73,14 +139,15 @@ export function makeAudio(ctx) {
       u.volume = 0.72;
       utterance = u;
       u.onstart = start;
-      u.onend = u.onerror = end;
+      u.onend = () => end();
+      u.onerror = () => end(false);
       speechSynthesis.speak(u);
     }
     if (__MARKET__ && __SPEECH__[i]) {
       clip = new Audio(__SPEECH__[i]);
       clip.setAttribute("aria-label", text);
       clip.onplaying = start;
-      clip.onended = end;
+      clip.onended = () => end();
       clip.onerror = fallback;
       clip.volume = 0.74;
       clip.play().catch(fallback);
@@ -177,7 +244,7 @@ export function makeAudio(ctx) {
     rustle(1170, 0.026, 0.13, 0.025);
   }
   function exhale() {
-    if(!audible()||!inside||voice)return;
+    if(!audible()||!inside||voice||replyTimer)return;
     const low=105+Math.random()*19;
     const length=.32+Math.random()*.18;
     rustle(1020,.109,length+.12,.03);
@@ -195,7 +262,34 @@ export function makeAudio(ctx) {
     rustle(1950, gain * 0.65, 0.042);
     if (level === 2) tone(107, 62, 0.14, 0.036);
   }
-  function ping() {
+  // Decode the optional private notification once, off the speech channel.
+  // The list can arrive before decoding completes on an offline launch.
+  const notification = typeof __MESSAGE__ !== "undefined" && __MESSAGE__
+    ? ctx.decodeAudioData(Uint8Array.from(atob(__MESSAGE__), ch => ch.charCodeAt(0)).buffer)
+        .catch(() => null)
+    : null;
+  let sting, bonus;
+  function oneShot(buffer) {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(master);
+    effects.add(source);
+    source.onended = () => effects.delete(source);
+    source.start();
+  }
+  function gameOver() {
+    if (audible()) oneShot(sting ??= gameOverClip(ctx));
+  }
+  function minutePickup() {
+    if (inside && audible()) oneShot(bonus ??= minuteChime(ctx));
+  }
+  async function ping() {
+    if (!audible()) return;
+    if (notification) {
+      const sound = await notification;
+      if (!audible()) return;
+      if (sound) return oneShot(sound);
+    }
     for (const [hz, offset, level, len] of [
       [830.61, 0, 0.101, 0.48],
       [1661.22, 0, 0.02, 0.22],
@@ -209,11 +303,49 @@ export function makeAudio(ctx) {
       play(osc, start, level, 0.007, len);
     }
   }
-  let beds, room;
+  let beds, room, track, offset = 0, urgent = false;
+  function crossfade(r){
+    r?.normal?.gain.setTargetAtTime(urgent ? 0 : roomMix.music, ctx.currentTime, roomMix.transition);
+    r?.suspense?.gain.setTargetAtTime(urgent ? roomMix.suspense : 0, ctx.currentTime, roomMix.transition);
+  }
+  function tense(value){
+    if(urgent===value)return;
+    urgent=value;
+    crossfade(room);
+  }
+  // Render small groups of bars between frames without monopolizing the
+  // main thread. A stopped room can never start a late-arriving track.
+  const pause = globalThis.scheduler?.yield
+    ? () => globalThis.scheduler.yield()
+    : globalThis.requestAnimationFrame
+      ? () => new Promise(requestAnimationFrame)
+      : undefined;
+  async function music(r) {
+    track ??= lounge(ctx, pause);
+    const score = await track;
+    if (room !== r || !audible() || !inside) return;
+    r.musicStarted = ctx.currentTime;
+    r.period = score.music.duration;
+    function bed(buffer) {
+      const source=ctx.createBufferSource(), gain=ctx.createGain();
+      source.buffer=buffer;
+      source.loop=true;
+      source.connect(gain);
+      gain.connect(r.bus);
+      gain.gain.value=0;
+      source.start(r.musicStarted,offset);
+      r.sources.push(source);
+      return gain;
+    }
+    r.normal=bed(score.music);
+    r.suspense=bed(score.suspense);
+    crossfade(r);
+  }
   function updateRoom() {
     if (!inside || !audible()) {
       if (!room) return;
       clearTimeout(room.timer);
+      if (room.period) offset = (offset + ctx.currentTime - room.musicStarted) % room.period;
       room.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.028);
       for (const source of room.sources) source.stop(ctx.currentTime + 0.145);
       room = null;
@@ -246,10 +378,11 @@ export function makeAudio(ctx) {
         r.sources.push(src);
         return { stereo, gain };
       }
-      layer(noise, 530, 0.038, 0);
+      music(r);
+      layer(noise, 530, roomMix.air, 0);
       const voices = [
-        layer(beds[0], 1760, 0.094, -0.49),
-        layer(beds[1], 1620, 0.088, 0.48),
+        layer(beds[0], 1420, roomMix.voices[0], -0.49),
+        layer(beds[1], 1320, roomMix.voices[1], 0.48),
       ];
       r.bus.gain.setTargetAtTime(1, ctx.currentTime, 0.34);
       // Drifting, independent conversations. Every few seconds one till
@@ -264,12 +397,12 @@ export function makeAudio(ctx) {
             now,
             1.9,
           );
-          gain.gain.setTargetAtTime(0.071 + Math.random() * 0.043, now, 1.5);
+          gain.gain.setTargetAtTime(roomMix.voices[i] * (.83 + Math.random() * .32), now, 1.5);
         });
         const checkout = ctx.createStereoPanner();
         checkout.pan.value = (Math.random() - 0.5) * 1.48;
         checkout.connect(r.bus);
-        const count = Math.floor(Math.random() * 3);
+        const count = Math.random() < .72 ? 1 : 0;
         const pitch = 1130 + Math.random() * 480;
         for (let j = 0; j < count; j++) {
           const osc = ctx.createOscillator();
@@ -277,7 +410,7 @@ export function makeAudio(ctx) {
           play(
             osc,
             now + 0.12 + j * (0.41 + Math.random() * 0.64),
-            0.009 + Math.random() * 0.006,
+            roomMix.scanner * (.82 + Math.random() * .18),
             0.009,
             0.128,
             checkout,
@@ -286,26 +419,36 @@ export function makeAudio(ctx) {
         for (let j = 0; j < 3; j++)
           rustle(
             670 + Math.random() * 1320,
-            0.03,
+            roomMix.bag,
             0.19 + Math.random() * 0.19,
             0.16 + j * 0.114,
             checkout,
           );
-        r.timer = setTimeout(activity, 4600 + Math.random() * 5200);
+        r.timer = setTimeout(activity, 9200 + Math.random() * 8400);
       }
-      r.timer = setTimeout(activity, 2400 + Math.random() * 2100);
+      r.timer = setTimeout(activity, 5600 + Math.random() * 5100);
     }, 90);
   }
   volume();
   return {
     speak,
+    tense,
     stopSpeech,
-    get speaking() {return !!voice;},
+    get speaking() {return !!(voice || replyTimer);},
+    get speechTime() {return clip?.currentTime;},
+    shopper(id,text,speaker) {
+      if (inside) speak(id,text,speaker,pickReply(id,lastReply));
+    },
+    cashier(text,id) {
+      if (inside) speak(id,text,1,pickReply(id,lastReply));
+    },
     tone,
     touch,
     drop,
     step,
     ping,
+    gameOver,
+    minutePickup,
     ticking,
     exhale,
     toggle() {
@@ -314,7 +457,7 @@ export function makeAudio(ctx) {
       return muted;
     },
     inside(value) {
-      if (!value) stopSpeech();
+      if (!value) {stopSpeech();tense(false);}
       inside = value;
       updateRoom();
     },

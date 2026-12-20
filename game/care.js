@@ -1,3 +1,4 @@
+import {cardboard} from "./cardboard.js";
 import * as T from "three";
 
 // Draw at label resolution once per prototype. The dental boxes and kitchen
@@ -458,12 +459,11 @@ export function care(
     tissue: 0x376191,
     dryer: 0x59438c,
     trash: 0xe9be39,
-    wrap: foil ? brushed : 0xf4dbb1,
+    wrap: foil ? 0x44597e : 0xf4dbb1,
   }[shape];
   const tissue = shape === "tissue";
   const rise = tissue ? 0.029 : 0;
-  box(0, -rise / 2, -0.0005, w, h - rise, d - 0.001, body, g, 0.0016);
-  face(w - 0.002, h - rise - 0.002, -rise / 2, d / 2);
+  cardboard({mesh,paint},g,p,spec,label,body,rise);
   if (tissue) {
     oval(0, h / 2 - rise, 0, 0.061, 0.001, 0.026, navy, g);
     const sheet = new T.PlaneGeometry(0.102, rise, 18, 4);
@@ -484,23 +484,5 @@ export function care(
       0,
       g,
     );
-  } else if (shape === "wrap") {
-    const panel = face(d - 0.002, h - 0.002, 0, 0);
-    panel.position.x = w / 2 + 0.0002;
-    panel.rotation.y = Math.PI / 2;
-    box(
-      -w / 2 + 0.004,
-      0,
-      d / 2 - 0.001,
-      0.003,
-      h,
-      0.002,
-      foil ? metal : green,
-      g,
-    );
-  } else {
-    const top = face(w - 0.005, d - 0.004, h / 2 + 0.0001, 0);
-    top.rotation.x = -Math.PI / 2;
-    box(-w / 2 + 0.002, -0.001, 0, 0.002, h - 0.004, d - 0.002, body, g);
   }
 }

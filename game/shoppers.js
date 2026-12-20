@@ -188,11 +188,13 @@ export async function makeShoppers({
     until = 0,
     previous = -1;
   const worker=restocker({world,group,mesh,oval,shade,paint,portrait,maps,batch,stock});
-  const crowd = makeCrowd(people.map(({person}) => person.position), basketClear);
+  const neighbours = people.map(({person}) => person.position);
+  const crowd = makeCrowd(neighbours, basketClear);
   function move(pos,dx,dz,free,staff=[]) {
     crowd.move(pos,dx,dz,free,[...staff,worker.person.position]);
   }
   function reset() {
+    worker.reset();
     crowd.reset();
     elapsed = 0;
     until = 0;
@@ -212,7 +214,7 @@ export async function makeShoppers({
   function update(dt, view, fx, occupied) {
     elapsed += dt;
     crowd.update(dt, view);
-    worker.update(elapsed, view, captions.active(worker.person));
+    worker.update(dt, view, captions.active(worker.person), neighbours);
     for (const p of people) {
       const { person, head, upper, limbs } = p;
       const a = crowd.agents[p.k];
@@ -260,7 +262,7 @@ export async function makeShoppers({
         p.said = true;
         until = elapsed + 3.1;
         captions.say(lines[p.line], person);
-        fx?.speak(p.line, lines[p.line], p.k);
+        fx?.shopper(p.line, lines[p.line], p.k);
       }
     }
   }

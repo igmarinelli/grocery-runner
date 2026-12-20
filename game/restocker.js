@@ -1,5 +1,7 @@
 import { restockSpot } from "./aisles.js";
 import * as T from "three";
+import { restockRoute, restockStops } from "./restock-route.js";
+import { packSpec } from "./packaging.js";
 import { neck } from "./neck.js";
 import { garment, shopperProfile } from "./tailoring.js";
 import { expressions } from "./expression.js";
@@ -58,7 +60,8 @@ export function restocker({
   const person = group(restockSpot.x, 0, restockSpot.z, world);
   person.name = "Sunny";
   person.rotation.y = -Math.PI / 2;
-  const upper = group(0, 0.925, 0, person);
+  const torso = group(0, 0, 0, person);
+  const upper = group(0, 0.925, 0, torso);
   const head = group(0, 0.681, 0.005, upper);
   const skin = 0xe7a37e,
     thread = 0xf5ebd7,
@@ -268,7 +271,7 @@ export function restocker({
     0.001,
   );
   form(
-    person,
+    torso,
     apron,
     [
       [0.682, 0.235, 0.197],
@@ -322,9 +325,9 @@ export function restocker({
     );
     oval(s * 0.099, 0.354, 0.141, 0.008, 0.008, 0.004, gold, upper);
   }
-  box(person, 0, 0.825, 0.188, 0.224, 0.117, 0.013, apron);
-  box(person, 0, 0.88, 0.196, 0.224, 0.004, 0.004, 0xa6b39a);
-  box(person, 0.064, 0.832, 0.196, 0.003, 0.106, 0.003, 0xa6b39a);
+  box(torso, 0, 0.825, 0.188, 0.224, 0.117, 0.013, apron);
+  box(torso, 0, 0.88, 0.196, 0.224, 0.004, 0.004, 0xa6b39a);
+  box(torso, 0.064, 0.832, 0.196, 0.003, 0.106, 0.003, 0xa6b39a);
   label(upper, 0.023, 0.282, 0.18, 0.143, 0.068, (c, w, h) => {
     c.fillStyle = "#f8efda";
     c.fillRect(0, 0, w, h);
@@ -364,17 +367,18 @@ export function restocker({
   backPrint.geometry.dispose();
   backPrint.geometry = back;
   // Cuffed jeans, mismatched stance, canvas low tops and laces.
+  const legs = [];
   for (const s of [-1, 1]) {
-    const leg = group(0.107 * s, 0.867, -s * 0.048, person);
+    const leg = group(0.107 * s, 0.867, -s * 0.048, torso);
+    const knee = group(0, -0.406, 0, leg),
+      foot = group(0, -0.384, 0, knee);
+    legs.push({ leg, knee, foot, s });
     leg.rotation.y = 0.27 * s;
     form(
       leg,
       denim,
       [
-        [-0.716, 0.072, 0.077],
-        [-0.674, 0.071, 0.074],
-        [-0.607, 0.064, 0.071],
-        [-0.5, 0.075, 0.082],
+        [-0.459, 0.038, 0.04],
         [-0.434, 0.071, 0.079, 0.009],
         [-0.385, 0.075, 0.079, 0.012],
         [-0.31, 0.081, 0.087],
@@ -383,42 +387,58 @@ export function restocker({
       ],
       0.003,
     );
-    form(leg, trim, [
-      [-0.732, 0.075, 0.079],
-      [-0.728, 0.077, 0.081],
-      [-0.68, 0.076, 0.08],
-      [-0.677, 0.067, 0.069],
+    form(
+      knee,
+      denim,
+      [
+        [-0.31, 0.072, 0.077],
+        [-0.268, 0.071, 0.074],
+        [-0.201, 0.064, 0.071],
+        [-0.094, 0.075, 0.082],
+        [-0.028, 0.071, 0.079, 0.009],
+        [0.015, 0.074, 0.076, 0.01],
+        [0.059, 0.05, 0.059],
+      ],
+      0.003,
+    );
+    form(knee, trim, [
+      [-0.326, 0.075, 0.079],
+      [-0.322, 0.077, 0.081],
+      [-0.274, 0.076, 0.08],
+      [-0.271, 0.067, 0.069],
     ]);
     form(
-      leg,
+      knee,
       thread,
       [
-        [-0.789, 0.049, 0.052],
-        [-0.68, 0.054, 0.056],
+        [-0.384, 0.049, 0.052],
+        [-0.274, 0.054, 0.056],
       ],
       0.0007,
     );
-    oval(0, -0.79, 0.047, 0.075, 0.067, 0.147, 0x263e42, leg);
-    oval(0, -0.832, 0.047, 0.077, 0.035, 0.15, thread, leg);
-    oval(0, -0.808, 0.142, 0.069, 0.032, 0.057, thread, leg);
+    oval(0, 0, 0.047, 0.075, 0.067, 0.147, 0x263e42, foot);
+    oval(0, -0.042, 0.047, 0.077, 0.035, 0.15, thread, foot);
+    oval(0, -0.018, 0.142, 0.069, 0.032, 0.057, thread, foot);
     for (let i = 0; i < 4; i++)
       box(
-        leg,
+        foot,
         0,
-        -0.725 - 0.005 * i,
+        0.065 - 0.005 * i,
         0.046 + 0.022 * i,
         0.087,
         0.008,
         0.008,
         thread,
       ).rotation.y = (i % 2 ? 1 : -1) * 0.16;
+    batch(foot);
+    batch(knee);
     batch(leg);
   }
   const arms = [];
   for (const s of [-1, 1]) {
-    const sleeve = group(0, 0, 0, person),
-      arm = group(0, 0, 0, person),
-      palm = group(0, 0, 0, person);
+    const sleeve = group(0, 0, 0, torso),
+      arm = group(0, 0, 0, torso),
+      palm = group(0, 0, 0, torso);
     form(
       sleeve,
       skin,
@@ -496,7 +516,7 @@ export function restocker({
   }
 
   // The supporting arm cradles a corrugated carton against the apron.
-  const carton = group(-0.066, 0.881, 0.345, person);
+  const carton = group(-0.066, 0.881, 0.345, torso);
   const kraft = material(0xd2a273, maps.cotton);
   box(carton, 0, -0.094, 0, 0.41, 0.016, 0.249, kraft);
   for (const s of [-1, 1]) {
@@ -512,24 +532,49 @@ export function restocker({
     c.font = "bold 58px sans-serif";
     c.fillText("HF  /  07", 28, 75);
     c.font = "bold 38px sans-serif";
-    c.fillText("SNACKS   ↑↑", 28, 142);
+    c.fillText("RESTOCK  ↑↑", 28, 142);
     for (let i = 0; i < 69; i++) c.fillRect(29 + i * 6, 181, 1 + (i % 4), 73);
   }).rotation.y = Math.PI / 2;
   batch(carton);
   shade(0, 0.008, 0, 1.08, 0.72, person);
-  // The handheld copy is a work prop only, slipped behind its matching
-  // facing on delivery. Never move a selectable instance or claim its ID.
-  const facings = stock.units.filter(
-    (u) =>
-      u.name === restockSpot.product &&
-      u.side === 1 &&
-      Math.abs(u.home.y - 1.16) < 0.02 &&
-      Math.abs(u.home.z - restockSpot.z - 0.08) < 0.2,
-  );
-  const parcel = facings[0]?.model.clone() ?? new T.Group();
-  person.add(parcel);
-  parcel.visible = false;
-  parcel.rotation.y = Math.PI;
+  // Match the exact east-facing package at hand height, including the
+  // different shelf-centre heights of a slim can and a tall bag.
+  const deliveries = new Map();
+  for (const stop of restockStops) {
+    const choices = stock.units
+      .filter(
+        (u) =>
+          u.name === stop.product &&
+          u.side === 1 &&
+          u.home.y > 1.08 &&
+          u.home.y < 1.2 &&
+          Math.abs(u.home.z - stop.z - 0.09) < 0.2,
+      )
+      .sort(
+        (a, b) =>
+          Math.abs(a.home.z - stop.z - 0.15) -
+          Math.abs(b.home.z - stop.z - 0.15),
+      );
+    if (!choices.length) continue;
+    const parcel = choices[0].model.clone();
+    parcel.name = "Stocking " + stop.product;
+    parcel.visible = false;
+    parcel.rotation.y = Math.PI;
+    torso.add(parcel);
+    deliveries.set(stop, { choices, parcel, spec: packSpec(choices[0]) });
+  }
+  // Two spare packs sit inside the carton, clear of the active hand.
+  for (const [name, x, z] of [
+    ["Graham crackers", -0.1, -0.054],
+    ["Pretzels", -0.1, 0.036],
+  ]) {
+    const item = stock.units.find((u) => u.name === name);
+    if (!item) continue;
+    const spare = item.model.clone();
+    spare.position.set(x, -0.084 + packSpec(item).height / 2, z);
+    spare.rotation.set(0, Math.PI, 0);
+    carton.add(spare);
+  }
   const down = new T.Vector3(0, -1, 0);
   const shoulder = new T.Vector3(),
     wrist = new T.Vector3(),
@@ -565,52 +610,179 @@ export function restocker({
     );
     palm.position.copy(wrist);
   }
-  const smooth = T.MathUtils.smoothstep;
-  let previous = -1,
-    facing,
-    lastUpdate = 0, warning = 0;
-  function update(time, view, talking = false) {
-    warning = time < lastUpdate ? 0 : T.MathUtils.damp(warning, talking ? 1 : 0, 12, time - lastUpdate);
-    lastUpdate = time;
-    const t = time % 5;
-    if (t < previous || previous === -1) {
-      facing = facings.find((f) => !f.away && stock.selected() !== f.id);
+  const route = restockRoute(person.position);
+  const { smoothstep: smooth, damp, lerp, clamp } = T.MathUtils;
+  let warning = 0,
+    stride = 0,
+    walk = 0,
+    glance = 0,
+    delivery,
+    facing;
+  // As the new pack goes in, the previous one slides back into the recess.
+  // Leave ownership and the stock transform untouched. The hand copy and
+  // front instance trade places at the exact same pose on release.
+  const tucked = new T.Matrix4();
+  let shifted = 0;
+  function makeSpace(distance) {
+    if (shifted === distance) return;
+    shifted = distance;
+    if (!facing || facing.away) return;
+    for (const { batch, index } of facing.parts) {
+      tucked.copy(batch.poses[index]);
+      tucked.elements[12] -= distance;
+      batch.instances.setMatrixAt(index, tucked);
+      batch.instances.instanceMatrix.needsUpdate = true;
     }
-    previous = t;
-    if (facing && (facing.away || stock.selected() === facing.id))
+  }
+  function reset() {
+    makeSpace(0);
+    route.reset();
+    warning = stride = walk = glance = 0;
+    for (const entry of deliveries.values()) entry.parcel.visible = false;
+    delivery = facing = null;
+    update(0, person.position);
+  }
+  function update(dt, view, talking = false, neighbours = []) {
+    const state = route.update(dt, view, neighbours, talking);
+    const t = state.time,
+      working = state.phase === "shelve";
+    person.rotation.y = state.heading;
+    warning = damp(warning, talking ? 1 : 0, 12, dt);
+    walk = damp(walk, state.speed, 13, dt);
+    stride += state.travel / 1.04;
+    const swing = Math.sin(stride * 2 * Math.PI) * walk;
+    torso.position.y = -(0.022 + 0.019 * Math.cos(stride * 4 * Math.PI)) * walk;
+    torso.position.x = 0.016 * swing;
+    for (const { leg, knee, foot, s } of legs) {
+      // A planted shoe retreats at walking speed, then rises and swings
+      // forward. Solve the knee angles from the desired ankle position.
+      const phase = (stride + (s === 1 ? 0.5 : 0)) % 1;
+      const airborne = Math.max(0, 2 * phase - 1);
+      const lift = 0.085 * Math.sin(Math.PI * airborne) ** 2 * walk;
+      const reach =
+        phase < 0.5
+          ? 0.26 - phase * 1.04
+          : -0.26 + 0.52 * smooth(airborne, 0, 1);
+      const z = reach * walk,
+        height = 0.79 + torso.position.y - lift;
+      const span = Math.min(0.79, Math.hypot(z, height));
+      const bend = Math.acos(
+        clamp(
+          (span * span - 0.406 ** 2 - 0.384 ** 2) / (2 * 0.406 * 0.384),
+          -1,
+          1,
+        ),
+      );
+      leg.rotation.x =
+        -Math.atan2(z, height) -
+        Math.atan2(0.384 * Math.sin(bend), 0.406 + 0.384 * Math.cos(bend));
+      leg.position.z = -s * 0.048 * (1 - walk);
+      leg.rotation.y = s * (0.27 - 0.24 * walk);
+      knee.rotation.x = bend;
+      foot.rotation.x =
+        -leg.rotation.x - bend + 0.13 * Math.sin(2 * Math.PI * airborne) * walk;
+    }
+    const next = working ? deliveries.get(state.stop) : null;
+    if (next !== delivery) {
+      makeSpace(0);
+      if (delivery) delivery.parcel.visible = false;
+      delivery = next;
+      facing = delivery?.choices.find(
+        (f) => !f.away && stock.selected() !== f.id,
+      );
+    }
+    if (facing && (facing.away || stock.selected() === facing.id)) {
+      makeSpace(0);
       facing = null;
-    const lift = smooth(t, 0.72, 1.53);
-    const push = smooth(t, 1.43, 2.38);
-    const pull = smooth(t, 2.72, 3.8);
-    const extend = push * (1 - pull);
-    const glance = Math.max(warning, smooth(t, 3.14, 4.14) * (1 - smooth(t, 4.24, 5)));
-    const breath = (1 - warning) * smooth(t, 3.08, 4.14) * (1 - smooth(t, 4.45, 4.55));
-    const radius = 0.065 * breath;
-    gum.visible = radius > 0.004;
+    }
+    const lift = smooth(t, 0.46, 1.26),
+      push = smooth(t, 1.19, 2.13),
+      pull = smooth(t, 2.55, 3.32);
+    const extend = facing ? push * (1 - pull) : 0;
+    const breath = state.breath * (1 - warning);
+    glance = damp(glance, state.near && (!extend || breath) ? 1 : 0, 5, dt);
+    gum.visible = breath > 0.05;
+    const radius = 0.066 * breath;
     gum.position.set(0.004, 0.017 + 0.009 * breath, 0.139 + radius * 0.86);
     gum.scale.set(radius * 1.04, radius, radius * 1.03);
-    pose(performance.now(), 0.34 * (1 - breath) * (1 - warning), 0.15 * breath, warning);
-    const look = Math.atan2(
-      view.z - person.position.z,
-      person.position.x - view.x,
+    pose(
+      performance.now(),
+      0.34 * (1 - breath) * (1 - warning),
+      0.15 * breath,
+      warning,
     );
-    upper.rotation.y = 0.36 - 0.31 * extend + 0.15 * glance;
-    upper.rotation.x = 0.12 + 0.09 * extend;
-    gaze.rotation.y =
-      0.14 + 0.26 * extend + glance * T.MathUtils.clamp(look, -1.23, 1.23);
-    gaze.rotation.x = T.MathUtils.lerp(0.49 - 0.36 * lift + 0.36 * pull - 0.52 * glance, -0.035, warning);
-    const x =
-      0.036 +
-      ((facing ? facing.home.z - person.position.z : 0.18) - 0.036) * extend;
-    const y =
-      0.905 + 0.317 * lift - 0.062 * smooth(t, 2.27, 2.51) - 0.255 * pull;
-    const z = 0.343 + 0.327 * extend;
-    parcel.visible = !!facing && t < 2.4;
-    parcel.position.set(x, y, z + 0.099 * smooth(t, 2.24, 2.4));
-    reach(arms[0], -0.19, 0.765, 0.246);
-    reach(arms[1], x + 0.082, y + 0.045, z - 0.106);
+    const look =
+      Math.atan2(view.x - person.position.x, view.z - person.position.z) -
+      state.heading;
+    const target = Math.atan2(Math.sin(look), Math.cos(look));
+    const attention = Math.max(glance, warning);
+    upper.rotation.y = 0.18 * (1 - walk) - 0.28 * extend + 0.084 * swing;
+    upper.rotation.x = 0.085 + 0.15 * extend;
+    gaze.rotation.y = damp(
+      gaze.rotation.y,
+      lerp(
+        0.12 + 0.16 * extend,
+        clamp(target - upper.rotation.y, -1.13, 1.13),
+        attention,
+      ),
+      9,
+      dt,
+    );
+    gaze.rotation.x = lerp(
+      0.09 + 0.33 * (1 - walk) * (1 - lift + pull),
+      -0.08,
+      attention,
+    );
+    carton.position.y = 0.881 + 0.009 * swing;
+    carton.rotation.z = 0.022 * swing;
+    const startY = 0.798 + (delivery?.spec.height ?? 0.2) / 2;
+    const peak = (facing?.home.y ?? 1.16) + 0.077;
+    const place = smooth(t, 2.12, 2.39);
+    const x = lerp(
+      0.031,
+      (facing?.home.z ?? person.position.z) - person.position.z,
+      extend,
+    );
+    const y = lerp(lerp(startY, peak, lift) - 0.077 * place, 0.944, pull);
+    const z = lerp(
+      0.345,
+      person.position.x - (facing?.home.x ?? person.position.x - 0.45),
+      extend,
+    );
+    if (delivery) {
+      const parcel = delivery.parcel;
+      parcel.visible = !!facing && t < 2.39;
+      parcel.position.set(x, y, z);
+      makeSpace(
+        parcel.visible
+          ? Math.min(0.094, delivery.spec.depth + 0.004) *
+              smooth(push, 0.5, 0.92)
+          : 0,
+      );
+      parcel.rotation.x = -0.114 * lift * (1 - push);
+    }
+    reach(arms[0], -0.19, carton.position.y - 0.116, 0.246);
+    const grip = delivery?.spec.width / 2 || 0.08;
+    const hold = facing ? smooth(t, 0.03, 0.43) * (1 - pull) : 0;
+    reach(
+      arms[1],
+      lerp(0.186, x + grip + 0.012, hold),
+      lerp(0.928 + 0.008 * swing, y + 0.004, hold),
+      lerp(0.273, z - 0.089, hold),
+    );
     arms[1].palm.rotation.z = -1.24;
   }
-  update(0, person.position);
-  return { person, update };
+  reset();
+  return {
+    person,
+    update,
+    reset,
+    get status() {
+      return {
+        ...route.state,
+        product: facing?.name,
+        xyz: person.position.toArray(),
+      };
+    },
+  };
 }

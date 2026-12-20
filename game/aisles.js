@@ -25,7 +25,7 @@ export const aisles=racks.map(([name,x,z,kind,products],k)=>[
 // and carton to the same gondola as the facings used for the reach animation.
 const snacks = racks.find(([name]) => name === "Snacks");
 export const restockSpot = {
-  x: snacks[1] + 1.41,
+  x: snacks[1] + 1.45,
   z: snacks[2] - 0.89,
   product: snacks[4][0],
 };

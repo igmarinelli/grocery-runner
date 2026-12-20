@@ -1,3 +1,4 @@
+import {cardboard} from "./cardboard.js";
 import * as T from "three";
 import { packSpec } from "./packaging.js";
 import { care } from "./care.js";
@@ -166,11 +167,7 @@ export function makePackages(tools) {
       if (shape === "brick")
         box(0, h * 0.457, 0, w * 0.99, 0.012, 0.03, 0xae8743, g, 0.001);
     } else if (shape === "carton") {
-      box(0, 0, 0, w, h, d, body, g, 0.0024);
-      face(w - 0.002, h - 0.002, 0, d / 2 + 0.00035);
-      box(0, h / 2 - 0.002, -0.001, w - 0.004, 0.004, d - 0.005, paper, g);
-      // Folded paperboard side seam.
-      box(-w / 2, 0, -d * 0.37, 0.001, h - 0.006, 0.0025, paper, g);
+      cardboard(tools,g,p,spec,front,body);
     } else throw Error("No package model for " + p.name);
     return g;
   }

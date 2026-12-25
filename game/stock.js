@@ -1,3 +1,4 @@
+import { behindAisle } from "./stock-visibility.js";
 import * as T from "three";
 
 // Every piece of stock owns a transform, renderable model and a stable identity.
@@ -31,6 +32,25 @@ export function makeStock(world, renderer) {
     return groups.get(key);
   }
   const inRange=({bounds})=>bounds.distanceToPoint(caster.ray.origin)<=caster.far && caster.ray.intersectsBox(bounds);
+
+  // Keep the two faces of a rack separate so a hidden side doesn't
+  // submit hundreds of packages when only the other side is visible.
+  const faces = new Map(), panels = [];
+  function aislePanel(mesh) {
+    block.push(mesh);
+    mesh.updateWorldMatrix(true, false);
+    panels.push(new T.Box3().setFromObject(mesh).expandByScalar(-0.02));
+  }
+  const frustum = new T.Frustum(), clip = new T.Matrix4();
+  function prepareView(camera) {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const {bounds, group} of faces.values()) {
+      // Render all shadow casters whenever the cached shadow map changes.
+      group.visible = renderer.shadowMap.needsUpdate ||
+        (frustum.intersectsBox(bounds) && !behindAisle(camera.position, bounds, panels));
+    }
+  }
 
   let current = null;
   function add(p, m, side = 0, shadow = null) {
@@ -71,10 +91,17 @@ export function makeStock(world, renderer) {
         index: batch.poses.push(shadow.matrixWorld.clone()) - 1,
       });
     }
+    const face = side ? p.station + ":" + side : "";
+    if (face && !faces.has(face)) {
+      const group = new T.Group();
+      world.add(group);
+      faces.set(face, { group, bounds: new T.Box3() });
+    }
+    if (face) faces.get(face).bounds.union(unit.bounds);
     m.traverse((child) => {
       if (!child.isMesh) return;
       const key =
-        child.material.uuid +
+        face + "|" + child.material.uuid +
         "|" +
         child.geometry.type +
         "|" +
@@ -82,6 +109,7 @@ export function makeStock(world, renderer) {
       let batch = batches.get(key);
       if (!batch) {
         batch = {
+          face,
           geometry: child.geometry,
           material: child.material,
           poses: [],
@@ -110,7 +138,7 @@ export function makeStock(world, renderer) {
       m.castShadow = !m.material.transparent;
       m.receiveShadow = true;
       m.computeBoundingSphere();
-      world.add(m);
+      (batch.face ? faces.get(batch.face).group : world).add(m);
     }
     for (const m of block) {
       m.updateWorldMatrix(true,false);
@@ -200,5 +228,5 @@ export function makeStock(world, renderer) {
     outline.matrixWorldNeedsUpdate=true;
   }
   function selected() {return current?.id;}
-  return { selected, units, add, build, lift, restore, reset, hit, highlight, block };
+  return { aislePanel, prepareView, selected, units, add, build, lift, restore, reset, hit, highlight, block };
 }

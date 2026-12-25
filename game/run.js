@@ -1,3 +1,4 @@
+import { menuPointer } from "./menu-pointer.js";
 import { choiceKey, numberChoice } from "./numbered-choices.js";
 import { textCost } from "./market-data.js";
 import {timeLabel} from "./clock.js";
@@ -74,6 +75,7 @@ async function run() {
   await new Promise(requestAnimationFrame);
   const opening = await makeOpening(renderer, ui, displays?.dress);
   const clock = $("#clock span");
+  const menu = menuPointer(ui.dialog);
   const keys = new Set();
   let mode = "lobby",
     pitch = -0.099,
@@ -121,6 +123,7 @@ async function run() {
         },
         finishRun() {
           mode = "unpacking";
+          release();
           fx?.inside(false);
           ui.dialog.hidden = ui.hud.hidden = true;
           ui.finish.hidden = true;
@@ -231,7 +234,8 @@ async function run() {
     const view = market
       ? displays.staff.frame(camera, mode, performance.now())
       : camera;
-    if (__AUDIT__ && aerial){renderer.render(world,aerial);return;}
+    if (__AUDIT__ && aerial){displays.prepareView(aerial);renderer.render(world,aerial);return;}
+    if (market) displays.prepareView(view);
     renderer.render(world, view);
     if(market) displays.shoppers.captions?.frame(view,mode,performance.now());
     if (mode !== "lobby" && mode !== "end" && view === camera) {
@@ -275,10 +279,24 @@ async function run() {
     }
     setTimeout(()=>ui.start.disabled=false,660);
   }
-  let releasedForBasket=false,unlockedLook=false;
-  function capture(){
-    if(document.pointerLockElement||market?.down||mode!=="play")return;
-    try{canvas.requestPointerLock()?.catch(()=>{unlockedLook=true})}catch{unlockedLook=true}
+  // One capture for the entire shopping session. The basket and dialogs
+  // consume the same relative motion as the camera, without unlocking.
+  const captured = () => document.pointerLockElement === canvas;
+  const choosing = () => mode === "phone" || mode === "meat" || mode === "pay";
+  let requesting = false;
+  function capture() {
+    if (document.pointerLockElement || requesting || mode !== "play") return;
+    requesting = true;
+    try {
+      canvas.requestPointerLock()?.catch(() => { requesting = false; });
+    } catch {
+      requesting = false;
+    }
+  }
+  function release() {
+    menu.reset();
+    drag = false;
+    if (captured()) document.exitPointerLock();
   }
   function play() {
     enableAudio();
@@ -292,8 +310,7 @@ async function run() {
       }
       renderer.shadowMap.needsUpdate = true;
       inHand = stored = focus = null;
-      asked = down = releasedForBasket = unlockedLook = false;
-      canvas.style.cursor = "";
+      asked = down = false;
       air = v = 0;
       yaw = 0;
       pitch = -0.13;
@@ -310,6 +327,7 @@ async function run() {
       start = performance.now();
       setGoal();
     }
+    menu.reset();
     drag = false;
     keys.clear();
     mode = "play";
@@ -321,6 +339,7 @@ async function run() {
   }
   function dialog(type, tag, title, desc, yes, no, fn, cancel = play) {
     mode = type;
+    menu.reset();
     drag = false;
     delete ui.dialog.dataset.contact;
     market?.hideCues();
@@ -344,10 +363,7 @@ async function run() {
     numberChoice(ui.no, 2);
     dialogYes = fn;
     dialogNo = cancel;
-    // A quick number press may close this dialog before the browser
-    // reports the unlock. Don't interpret that delayed event as Escape.
-    unlockedLook = true;
-    if (document.pointerLockElement) document.exitPointerLock();
+    if (type === "pause") release();
   }
   function phone() {
     if (market) return market.phone();
@@ -376,7 +392,7 @@ async function run() {
     );
   }
   function pause() {
-    if (mode === "play") leaveBasket(false);
+    if (mode === "play") leaveBasket();
     if (mode === "play")
       dialog(
         "pause",
@@ -409,6 +425,7 @@ async function run() {
       prev = best();
     if (win) best(time);
     mode = "end";
+    release();
     fx?.inside(false);
     ui.dialog.hidden = ui.hud.hidden = true;
     ui.finish.hidden = false;
@@ -529,15 +546,12 @@ async function run() {
     }
     if (focus) carry(focus);
   }
-  function leaveBasket(recapture = true) {
+  function leaveBasket() {
     if (!market?.down) return;
     market.leaveBasket();
     pitch = -0.24;
     motion.leaveBasket(pitch);
-    down = releasedForBasket = drag = false;
-    canvas.style.cursor = "";
-    unlockedLook = true;
-    if (recapture) capture();
+    down = drag = false;
   }
   function aim(dx, dy) {
     if (market?.down) {
@@ -604,18 +618,7 @@ async function run() {
         if (airborne && (stored || market?.hasItems)) fx?.drop(0.03);
       }
     }
-    if(market&&state.down&&!down){
-      releasedForBasket=true;
-      unlockedLook=true;
-      if(document.pointerLockElement)document.exitPointerLock();
-    }
-    if(market&&!state.down&&down){
-      releasedForBasket=false;
-      unlockedLook=true;
-      canvas.style.cursor="";
-    }
     down = state.down;
-    if(market&&down)canvas.style.cursor="none";
     ui.clock.style.setProperty("--rush", state.rush.toFixed(2));
     let prompt;
     if (market) {
@@ -705,7 +708,8 @@ async function run() {
         );
     }
     const real = Math.max(0,(now-start)/1000);
-    clock.textContent = market ? timeLabel(market.timeLeft(real)) : format(real);
+    const time = market ? timeLabel(market.timeLeft(real)) : format(real);
+    if (clock.textContent !== time) clock.textContent = time;
   }
   function frame(now) {
     if (mode === "lobby") opening.animate(now);
@@ -716,9 +720,11 @@ async function run() {
       if (!remaining) market.expire();
       else if (mode !== "play") {
         const tag = mode === "phone" ? "" : ui.context.dataset.tag + " · ";
-        ui.context.textContent = tag + timeLabel(remaining) + " left";
+        const time = tag + timeLabel(remaining) + " left";
+        if (ui.context.textContent !== time) ui.context.textContent = time;
       }
     }
+    if (choosing()) menu.frame();
     if (market && (mode === "meat" || mode === "pay")) draw();
     if (mode === "play") {
       tick(Math.max(0, Math.min(0.06, (now - last) / 1000)), now);
@@ -744,11 +750,11 @@ async function run() {
   ui.no.onclick = () => dialogNo();
   addEventListener("keydown", (e) => {
     if(document.querySelector("#rankings[open]"))return;
-    if(e.target.matches("input")){
+    if(e.target.matches?.("input")){
       if(e.target===ui.nickname&&e.key==="Enter"&&!e.repeat){e.preventDefault();begin()}
       return;
     }
-    if((mode==="lobby" || mode==="end") && e.target.matches("button,a") && ["Enter","Space"].includes(e.code))return;
+    if((mode==="lobby" || mode==="end") && e.target.matches?.("button,a") && ["Enter","Space"].includes(e.code))return;
     if (e.metaKey || e.altKey || (e.ctrlKey && e.code !== "ControlLeft"))
       return;
     if (e.repeat) return;
@@ -778,7 +784,7 @@ async function run() {
         ui.dialog.querySelector(`button[data-shortcut="${shortcut}"]:not([hidden]):not(:disabled)`)?.click();
         return;
       }
-      if (e.code === "Enter" && e.target.matches("button")) return;
+      if (e.code === "Enter" && e.target.matches?.("button")) return;
       if (e.code === "Escape") {
         play();
       } else if (
@@ -814,37 +820,49 @@ async function run() {
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => {
     keys.clear();
-    pause();
+    if (mode === "play") pause();
+    else release();
   });
-  addEventListener("pointerlockchange", () => {
-    if(document.pointerLockElement){
-      if(mode!=="play"||market?.down){document.exitPointerLock();return}
-      unlockedLook=false;
-    }else if(!releasedForBasket && !unlockedLook)pause();
+  document.addEventListener("pointerlockerror", () => { requesting = false; });
+  document.addEventListener("pointerlockchange", () => {
+    requesting = false;
+    if (captured()) {
+      if (mode !== "play" && !choosing()) release();
+    } else {
+      menu.reset();
+      if (mode === "play") pause();
+    }
   });
-  // Pointer lock is off in the basket. The OS cursor can reach the edge
-  // of the tab before the crosshair reaches the rim, ending mouse deltas.
+  // When capture is unavailable, keep native menu buttons and drag to
+  // look. Retry only on an explicit canvas click, never on a mouse move.
   document.addEventListener("mouseleave", () => {
-    if (mode === "play" && !document.pointerLockElement) leaveBasket(false);
+    if (mode === "play" && !captured()) leaveBasket();
   });
   addEventListener("mousemove", (e) => {
-    if (mode === "play" && (document.pointerLockElement === canvas || drag || market?.down || unlockedLook))
+    if (mode === "play" && (captured() || drag || market?.down))
       aim(e.movementX, e.movementY);
+    else if (choosing() && captured()) menu.move(e.movementX, e.movementY);
   });
+  canvas.addEventListener("wheel", e => {
+    if (choosing() && captured()) {
+      e.preventDefault();
+      menu.scroll(e);
+    }
+  }, { passive: false });
   canvas.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    if (choosing() && captured()) return menu.press();
     if (mode === "play") {
-      if(unlockedLook&&!market?.down)capture();
+      if (!captured()) capture();
       drag = true;
       lastMouse = [e.clientX, e.clientY];
     }
   });
   addEventListener("mouseup", (e) => {
-    if (
-      mode === "play" &&
-      drag &&
-      (document.pointerLockElement ||
-        Math.hypot(e.clientX - lastMouse[0], e.clientY - lastMouse[1]) < 4)
-    )
+    if (e.button !== 0) return;
+    if (choosing() && captured()) return menu.release();
+    if (mode === "play" && drag &&
+        (captured() || Math.hypot(e.clientX - lastMouse[0], e.clientY - lastMouse[1]) < 4))
       action();
     drag = false;
   });

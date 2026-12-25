@@ -105,7 +105,6 @@ export function errand({
   }
   function expire(){
     finishRun();
-    document.exitPointerLock?.();
     clearTimeout(replyTimer);
     clearTimeout(noticeTimer);
     ui.message.hidden=true;
@@ -155,6 +154,7 @@ export function errand({
     focus = null,
     lane, closedLane,
     station;
+  let routeX, routeZ, routedList;
   let lastGuide = 0,
     down = false,
     hover,
@@ -789,7 +789,17 @@ export function errand({
     cues.group.visible=!down && (remaining.length>0 || !lane);
     ui.guide.hidden = down || remaining.length > 0 || !!lane || !!closedLane;
     if (now - lastGuide > 65) {
-      routes=radar(ui, [pos.x, pos.z], yaw, remaining, displays.staff.openLane).filter(r=>r.distance<cueRange);
+      // Rotating the map doesn't change any walking distances. Reuse
+      // the route until the player moves or the outstanding list changes.
+      const reuse = pos.x === routeX && pos.z === routeZ && routedList === remaining;
+      const paths = radar(ui, [pos.x, pos.z], yaw, remaining, displays.staff.openLane,
+        reuse ? routes : undefined);
+      if (!reuse) {
+        routes = paths.filter(r => r.distance < cueRange);
+        routeX = pos.x;
+        routeZ = pos.z;
+        routedList = remaining;
+      }
       // The exact list entry follows its route even when several products
       // share the same department or the nearest three change while running.
       for(let i=0;i<list.length;i++){

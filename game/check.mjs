@@ -124,7 +124,7 @@ try {
   await snap("checkout");
   await press("e");
   await snap("pay");
-  await p.click("#yes");
+  await press("1");
   await p.waitForSelector("#finish");
   await snap("win");
   assert.match(await p.textContent("#verdict"), /points/);
@@ -149,7 +149,7 @@ try {
   await p.waitForSelector("#guide:visible");
   await walk("Check out");
   await press("e");
-  await p.click("#no");
+  await press("2");
   await p.waitForSelector("#finish");
   await snap("lose");
   assert.equal(await p.textContent("#verdict"), "Game over");

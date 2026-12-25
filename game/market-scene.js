@@ -174,7 +174,7 @@ export async function makeMarket({
         for (const d of [-0.36, -7.45]) {
           box(dir * (w * 0.5 - 0.014), 1.28, d, 0.081, 2.56, 0.087, wood, g);
         }
-      stock.block.push(box(0, 1.135, -3.91, w - 0.46, 2.27, 7.08, green, g));
+      stock.aislePanel(box(0, 1.135, -3.91, w - 0.46, 2.27, 7.08, green, g));
       const number=aisleNumber(x);
       for(const d of [0,-7.54]){
         const face=group(0,0,d,g);

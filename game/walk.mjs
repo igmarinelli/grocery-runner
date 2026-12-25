@@ -126,7 +126,7 @@ try {
     }
     await see(p.name);
     await press("e");
-    if (p.kind === "meat") await page.click("#yes");
+    if (p.kind === "meat") await press("1");
     await see("Look down");
     await look(counters[p.station].angle, -1.19);
     await see("Put " + p.name);
@@ -150,8 +150,8 @@ try {
   await look(Math.PI, -0.09);
   await see("Check out");
   await press("e");
-  await page.click("#yes");
-  await page.click("#yes");
+  await press("1");
+  await press("1");
   await page.waitForSelector("#finish");
   await wait(330);
   await stamp("walk-win");

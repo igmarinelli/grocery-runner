@@ -120,6 +120,16 @@ try {
   await p.click("#start");
   await p.click("#start");
   await p.waitForSelector("#hud:visible");
+  const assertCaptured = () => p.waitForFunction(
+    () => document.pointerLockElement === document.querySelector("#shop"),
+  );
+  await assertCaptured();
+  await p.evaluate(() => {
+    window.lostCapture = 0;
+    document.addEventListener("pointerlockchange", () => {
+      if (!document.pointerLockElement) window.lostCapture++;
+    });
+  });
   stock = await p.evaluate(() => window.inspectMarket.stock);
   console.log(stock.length, "pieces of stock");
   const bread=goods.find(q=>q.name==="Italian");
@@ -157,9 +167,9 @@ try {
     }
     await snap("extraBasket");
     await checkout();
-    await see("Check out");await key("e");await p.click("#yes");
+    await see("Check out");await key("e");await key("1");
     assert.match(await p.textContent("#dialog"),/ID checked/);await snap("extraID");
-    await p.click("#yes");await p.waitForSelector("#finish:visible",{timeout:18000});
+    await key("1");await p.waitForSelector("#finish:visible",{timeout:18000});
     await snap("extraScore");
     console.log("Verified checkout with beer, gifts, chilled goods and fish.");
     assert.deepEqual(errors,[]);
@@ -167,11 +177,35 @@ try {
   await snap("start");
   await key("f");
   await snap("phone");
+  await assertCaptured();
+  assert.ok(await p.isHidden("#menuPointer"));
   const steak = p.locator('[data-topic="Steak"]');
   assert.match(await steak.textContent(), /−25 pts/);
   const number = await steak.getAttribute("data-shortcut");
   await key("0");
   assert.equal((await state()).mode,"play");
+  // Move to Back using relative deltas, then click the locked canvas.
+  // The dialog must handle the click without turning or picking up stock.
+  const before = await state();
+  await key("f");
+  await wait(340);
+  const delta = await p.evaluate(() => {
+    const panel = document.querySelector("#dialog section").getBoundingClientRect();
+    const back = document.querySelector("#yes").getBoundingClientRect();
+    return [back.x - panel.x + (back.width - panel.width) / 2,
+      back.y - panel.y + (back.height - panel.height) / 2].map(Math.round);
+  });
+  await move(...delta);
+  await p.waitForSelector("#yes.aimed");
+  await snap("menuPointer");
+  await p.mouse.down();
+  await p.mouse.up();
+  const after = await state();
+  assert.equal(after.mode, "play");
+  assert.equal(after.yaw, before.yaw);
+  assert.equal(after.pitch, before.pitch);
+  assert.deepEqual(after.away, before.away);
+  assert.ok(await p.isHidden("#menuPointer"));
   await key("f");
   await key("Numpad" + number);
   assert.match(await p.textContent("#earned"), /−25 pts/);
@@ -306,7 +340,7 @@ try {
   await visit(counters[9].products[0]);
   await key("r");
   await key("f");
-  await p.click("#yes");
+  await key("0");
   await visit(counters[5].products[0]);
   await key("r");
   const balance = Number((await p.textContent("#earned strong")).replace("−","-").split(" ")[0]);
@@ -319,6 +353,7 @@ try {
     );
   }
   await snap("basket");
+  await assertCaptured();
   assert.equal(await p.locator("#tasks .done").count(), list.length);
   const firstLane = await checkout();
   await see("Check out");
@@ -334,6 +369,8 @@ try {
   await key("2");
   assert.match(await p.textContent("#desc"), /Paper bag/);
   await snap("payment");
+  await assertCaptured();
+  assert.equal(await p.evaluate(() => window.lostCapture), 0);
   assert.match(await p.textContent("#yes"),/Pay/);
   await key("1");
   await p.waitForSelector("#unpack:visible");
@@ -343,6 +380,7 @@ try {
   await snap("counter");
   await p.waitForSelector("#finish:visible",{timeout:18000});
   await snap("paid");
+  assert.equal(await p.evaluate(() => !!document.pointerLockElement), false);
   assert.match(await p.textContent("#verdict"), /points/);
   assert.match(
     await p.textContent("#receipt"),
@@ -404,16 +442,21 @@ try {
   await key("e");
   await wait(350);
   assert.match(await p.textContent("#earned"), /16 in basket/);
+  // The prompt can still show the previous frame after a synchronous
+  // rim exit. Wait for the basket itself before sending the next input.
+  async function reopen() {
+    await move(0, 520);
+    await p.waitForFunction(() => window.inspectMarket.state.down);
+    await see("Move past the rim");
+  }
   for (const [x, y] of [[-260, 0], [260, 0], [0, -170], [0, 210]]) {
     await move(x, y);
     await exit();
-    await move(0, 520);
-    await see("Move past the rim");
+    await reopen();
   }
   await key("ArrowUp");
   await exit();
-  await move(0, 520);
-  await see("Move past the rim");
+  await reopen();
   await key("Escape");
   await p.waitForSelector("#dialog:visible");
   await p.click("#yes");
@@ -432,8 +475,8 @@ try {
   }
   await checkout();
   await key("e");
-  await p.click("#yes");
-  await p.click("#yes");
+  await key("1");
+  await key("1");
   await wait(760);
   await snap("tote");
   await key("1");

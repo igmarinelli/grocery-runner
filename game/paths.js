@@ -115,8 +115,7 @@ export function hints(here, remaining, openLane) {
     .sort((a, b) => a.distance - b.distance)
     .slice(0, remaining.length ? 3 : 1);
 }
-export function radar(ui, here, yaw, remaining, openLane) {
-  const paths = hints(here, remaining, openLane);
+export function radar(ui, here, yaw, remaining, openLane, paths = hints(here, remaining, openLane)) {
   const ctx = ui.radar.getContext("2d");
   ctx.clearRect(0, 0, 320, 320);
   ctx.save();

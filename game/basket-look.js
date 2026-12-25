@@ -13,9 +13,41 @@ export function carryThreshold(start) {
 export function isBasketOpen(wasOpen, pitch, threshold = openPitch) {
   return pitch <= (wasOpen ? threshold + (closePitch - openPitch) : threshold);
 }
-export function inBasket(x, y, height) {
-  // Physical rim plus a small allowance beyond the four rows of items.
-  return (
-    Math.abs(x) < height * 0.302 && y > -height * 0.195 && y < height * 0.256
-  );
+// Keep the pointer in basket space. The basket moves left and shrinks
+// when carrying, then recentres on a drop. Both states use the same dot.
+export function basketPointer() {
+  let x = 0, y = 0, pushX = 0, pushY = 0, last = -Infinity, entering = false;
+  const clamp = value => Math.max(-1, Math.min(1, value));
+  return {
+    get x() { return x; },
+    get y() { return y; },
+    reset(now) {
+      x = y = pushX = pushY = 0;
+      last = now;
+      entering = true;
+    },
+    transfer() {
+      // Keep the spot, discard any pressure left over from the previous action.
+      pushX = pushY = 0;
+      entering = false;
+    },
+    move(dx, dy, halfWidth, halfHeight, now) {
+      if (!dx && !dy) return true;
+      if (now - last > 150) {
+        pushX = pushY = 0;
+        entering = false;
+      }
+      last = now;
+      if (dy < 0) entering = false;
+      // Pin the dot to the rim. Only continued outward travel exits.
+      // Moving back inward must respond immediately, even after overshoot.
+      const u = x + dx / halfWidth, v = y + dy / halfHeight;
+      x = clamp(u);
+      y = clamp(v);
+      pushX = Math.abs(x) < 1 ? 0 : pushX + (u - x) * halfWidth;
+      pushY = Math.abs(y) < 1 || entering ? 0 : pushY + (v - y) * halfHeight;
+      const margin = Math.max(32, Math.min(68, halfWidth * 0.22));
+      return Math.max(Math.abs(pushX), Math.abs(pushY)) < margin;
+    },
+  };
 }

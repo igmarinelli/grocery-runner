@@ -10,7 +10,7 @@ import { pointFeed, shoppingPoints, signed, settlement } from "./point-feed.js";
 import {assignment,chooseReaction,greetings,nextButcherLine} from "./reactions.js";
 import {makeGroundCues,routeColors,routeSymbols,cueRange} from "./ground-cues.js";
 import {makePressure} from "./pressure.js";
-import {inBasket} from "./basket-look.js";
+import {basketPointer} from "./basket-look.js";
 import {randomNickname} from "./nickname.js";
 import { scoreboard } from "./board.js";
 import * as T from "three";
@@ -160,7 +160,9 @@ export function errand({
     hover,
     noticeTimer, replyTimer,
     nextReminder=0;
-  const cursor = new T.Vector2(),
+  const cursor = basketPointer(),
+    dot = new T.Vector2(),
+    rim = new T.Vector2(),
     projected = new T.Vector3();
   const shadows = slots.map((_, i) => {
     const spot = new T.Mesh(
@@ -283,7 +285,6 @@ export function errand({
     ui.guide.hidden = true;
     for(const door of displays.doors) door.reset();
     pos.set(entry[0], 1.604, entry[1]);
-    cursor.set(0, 0);
     clearTimeout(noticeTimer);
     clearTimeout(replyTimer);
     goal();
@@ -303,7 +304,7 @@ export function errand({
     if (reminder) {
       const shortcut = document.createElement("kbd");
       shortcut.textContent = "T";
-      ui.messageText.append(shortcut, " for directions to one item. −25 points.");
+      ui.messageText.append(shortcut, " for directions to one item.");
     }
     ui.message.hidden = false;
     ui.message.animate([{opacity:0,translate:"-50% -18px"},{opacity:1,translate:"-50% 0"}],{duration:225});
@@ -530,10 +531,8 @@ export function errand({
       beerTexted=true;
       notify("Baby, why are you taking so long?");
     }
-    // A held item has no visible slot cursor. Start its exit gesture at
-    // the center even when it came from the bottom row of a full basket.
     hover = null;
-    cursor.set(0, 0);
+    cursor.transfer();
     hand = p;
     motion.transfer(
       m,
@@ -560,7 +559,7 @@ export function errand({
     const gain = basketPoints(list, contents()) - before;
     if (gain) points.show("Packed · " + productName(p), gain);
     hand = null;
-    cursor.set(0, 0);
+    cursor.transfer();
     const point = new T.Vector3(
       ((idx % 4) - 1.5) * 0.094,
       0.153,
@@ -681,16 +680,11 @@ export function errand({
     fx()?.touch();
   }
   function aim(dx, dy) {
-    cursor.x += dx;
-    // Ignore downward overshoot on pickup, but let the player sweep up
-    // or sideways to leave without packing the held item.
-    cursor.y = hand ? Math.min(0, cursor.y + dy) : cursor.y + dy;
-    return (!hand || cursor.y > -70) && inBasket(cursor.x, cursor.y, innerHeight);
+    return cursor.move(dx, dy, rim.x, rim.y, performance.now());
   }
   function leaveBasket() {
     down = false;
     hover = null;
-    cursor.set(0, 0);
     displays.highlight(null);
   }
   const lookDirection = new T.Vector3();
@@ -772,7 +766,7 @@ export function errand({
   }
   function update(dt, now, yaw, pitch, isDown, seconds) {
     for(const door of displays.doors) door.update(dt,door.kind==="beer"?beerOpen:open);
-    if (isDown && !down) cursor.set(0, 0);
+    if (isDown && !down) cursor.reset(now);
     down = isDown;
     hover = null;
 
@@ -831,16 +825,29 @@ export function errand({
     });
     ui.prompt.classList.toggle("aboveCues", nearPrompt);
     let prompt = "";
-    if (down && !hand) {
+    if (down) {
       basket.updateWorldMatrix(true, true);
       hands.updateMatrixWorld();
+      // Project the same plane as the 4×4 slots, just inside the lattice.
+      // Measure the live size so relative mouse motion stays one-to-one
+      // when the basket changes size or the viewport is resized.
+      const project = (x, z) => projected.set(x, 0.153, z)
+        .applyMatrix4(basket.matrixWorld).project(hands);
+      const left = project(-0.19, 0).x;
+      const top = project(0, -0.13).y;
+      rim.set(Math.max(1, (project(0.19, 0).x - left) * innerWidth / 4),
+        Math.max(1, (top - project(0, 0.13).y) * innerHeight / 4));
+      project(cursor.x * 0.19, cursor.y * 0.13);
+      dot.set(projected.x * innerWidth / 2, -projected.y * innerHeight / 2);
+    }
+    if (down && !hand) {
       let min = innerHeight * 0.061;
       for (const p of contents()) {
         const m = p.model;
         m.getWorldPosition(projected).project(hands);
         const delta = Math.hypot(
-          (projected.x * innerWidth) / 2 - cursor.x,
-          (-projected.y * innerHeight) / 2 - cursor.y,
+          (projected.x * innerWidth) / 2 - dot.x,
+          (-projected.y * innerHeight) / 2 - dot.y,
         );
         if (delta < min) {
           hover = p;
@@ -883,8 +890,8 @@ export function errand({
     else prompt = prompts.approach;
     if (!down && !locked && chilled(station))
       prompt += " <kbd>R</kbd> Close";
-    ui.cross.style.translate =
-      down && !hand ? cursor.x + "px " + cursor.y + "px" : "0 0";
+    ui.cross.classList.toggle("inBasket", down);
+    ui.cross.style.translate = down ? dot.x + "px " + dot.y + "px" : "0 0";
     ui.cross.classList.toggle("target", !!(down?hover:!closedLane && (focus || lane)));
     facingSunny = !down && canAskSunny(pos, displays.shoppers.worker.person.position, yaw, pitch);
     ui.prompt.classList.toggle("sunny", facingSunny);

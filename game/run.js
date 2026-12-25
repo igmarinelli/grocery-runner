@@ -237,7 +237,7 @@ async function run() {
     if (__AUDIT__ && aerial){displays.prepareView(aerial);renderer.render(world,aerial);return;}
     if (market) displays.prepareView(view);
     renderer.render(world, view);
-    if(market) displays.shoppers.captions?.frame(view,mode,performance.now());
+    if(market) displays.shoppers.captions?.frame(view,mode,performance.now(),down);
     if (mode !== "lobby" && mode !== "end" && view === camera) {
       renderer.clearDepth();
       renderer.render(overlay, hands);

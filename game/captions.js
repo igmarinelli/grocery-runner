@@ -25,9 +25,17 @@ export function makeCaptions() {
   function active(source) {
     return !!speaker && (!source || speaker === source) && performance.now() < until;
   }
-  function frame(camera, mode, now) {
+  function frame(camera, mode, now, inBasket) {
     if (!speaker) return;
     if (now >= until || !["play", "meat", "pay"].includes(mode)) return clear();
+    // A passing voice can outlast the turn into the basket. Keep its
+    // caption below the timer while the groceries fill the screen.
+    if (inBasket && mode === "play") {
+      const clock = hud[0].getBoundingClientRect();
+      caption.style.transform = "translate3d(" + Math.round(clock.left) + "px," +
+        Math.round(clock.bottom + 8) + "px,0)";
+      return;
+    }
     point.copy(speaker.position ?? speaker);
     point.y += 1.98 * (speaker.scale?.y ?? 1);
     point.applyMatrix4(camera.matrixWorldInverse);

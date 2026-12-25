@@ -3,7 +3,7 @@ import * as T from "three";
 import { makeMotion } from "./game/motion.js";
 import assert from "node:assert/strict";
 import { makePressure } from "./game/pressure.js";
-import { inBasket, isBasketOpen, carryThreshold } from "./game/basket-look.js";
+import { basketPointer, isBasketOpen, carryThreshold } from "./game/basket-look.js";
 
 test("only new progress resets urgency, and a complete list stops ticking", () => {
   const update = makePressure();
@@ -20,23 +20,41 @@ test("only new progress resets urgency, and a complete list stops ticking", () =
   assert.equal(update(99, 9, 9).tick, false);
 });
 
-test("low shelves stay accessible and every side of the basket permits exit", () => {
+test("low shelves stay accessible and deliberate swipes can exit across every rim", () => {
   assert.equal(isBasketOpen(false, -1.04), false);
   assert.equal(isBasketOpen(false, -1.08), true);
   assert.equal(isBasketOpen(true, -1.01), true);
   assert.equal(isBasketOpen(true, -0.87), false);
-  for (const height of [640, 720, 1080]) {
-    const inside = (x, y) => inBasket(x * height, y * height, height);
-    for (const x of [-0.24, 0.24])
-      for (const y of [-0.14, 0.21]) assert(inside(x, y));
-    for (const [x, y] of [
-      [-0.31, 0],
-      [0.31, 0],
-      [0, -0.2],
-      [0, 0.26],
-    ])
-      assert(!inside(x, y));
+  for (const width of [180, 230, 420]) {
+    const height = width * .68;
+    for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const cursor = basketPointer();
+      cursor.reset(0);
+      assert(cursor.move(x * (width + 10), y * (height + 10), width, height, 220));
+      assert.deepEqual([cursor.x, cursor.y], [x, y]);
+      assert(cursor.move(-x * 4, -y * 4, width, height, 230));
+      assert(Math.abs(cursor.x) < 1 && Math.abs(cursor.y) < 1);
+      assert(cursor.move(x * 30, y * 30, width, height, 240));
+      assert(cursor.move(x * 20, y * 20, width, height, 480));
+      assert(!cursor.move(x * 60, y * 60, width, height, 490));
+    }
   }
+});
+
+test("basket motion tracks a held item in both axes without inheriting entry overshoot", () => {
+  const cursor = basketPointer();
+  cursor.reset(0);
+  assert(cursor.move(0, 440, 200, 125, 10));
+  assert.equal(cursor.y, 1);
+  assert(cursor.move(80, -100, 200, 125, 60));
+  assert.equal(cursor.x, 0.4);
+  assert(Math.abs(cursor.y - 0.2) < 1e-6);
+  cursor.transfer();
+  assert(cursor.move(-100, 50, 250, 150, 100));
+  assert.equal(cursor.x, 0);
+  assert(cursor.y > 0.5);
+  cursor.reset(200);
+  assert.deepEqual([cursor.x, cursor.y], [0, 0]);
 });
 
 test("holding a product opens the basket earlier and stowing keeps it open", () => {

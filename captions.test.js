@@ -10,7 +10,8 @@ test("captions follow the speaker, survive passing them, and clear after dialog"
   globalThis.document = {
     createElement: () => box,
     body: { append() {} },
-    getElementById: () => ({ getBoundingClientRect: () => ({ left: 1030, bottom: 380 }) }),
+    getElementById: id => ({ getBoundingClientRect: () => id === "clock"
+      ? { left: 26, bottom: 88 } : { left: 1030, bottom: 380 } }),
   };
   const camera = new PerspectiveCamera(65, 1280 / 720, 0.1, 50);
   camera.position.y = 1.6;
@@ -24,6 +25,8 @@ test("captions follow the speaker, survive passing them, and clear after dialog"
     assert.equal(box.hidden, false);
     return box.style.transform.match(/-?\d+(?=px)/g).map(Number);
   }
+  captions.frame(camera, "play", now, true);
+  assert.equal(box.style.transform, "translate3d(26px,96px,0)");
   const [x, y] = xy();
   assert.equal(box.textContent, "Slow down!");
   assert.equal(x, 540);

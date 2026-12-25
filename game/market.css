@@ -666,3 +666,20 @@ body:has(#dialog[data-screen="phone"]:not([hidden])) #pointFeed {
   justify-items: start;
   width: min(390px, max(165px, 50vw - 225px));
 }
+.market #cross.inBasket {
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 2px solid #14241e;
+  box-shadow: 0 0 0 1px #fff, 0 2px 6px #0007;
+}
+body:has(#hud:not([hidden]) #cross.inBasket) #playerReply {
+  bottom: 1vh;
+  padding-block: .4em;
+  font-size: clamp(13px, 2vh, 18px);
+}
+body:has(#dialog[data-screen="phone"]:not([hidden])) #playerReply {
+  left: 12px;
+  max-width: calc(50vw - 220px);
+  transform: none;
+}

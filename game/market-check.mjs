@@ -423,12 +423,28 @@ try {
   await key("e");
   await see("Put ");
   assert.match(await p.textContent("#earned"), /15 in basket/);
-  // The hidden cursor must not inherit the bottom-right slot's offset.
+  // A pickup keeps the visible dot on the same spot in the moving basket.
   const exit = async () => {
     await p.waitForFunction(() => !window.inspectMarket.state.down);
     assert.equal((await state()).mode, "play");
   };
-  await move(0, -80);
+  const pointer = () => p.locator("#cross.inBasket").evaluate(el => {
+    const {x, y, width, height} = el.getBoundingClientRect();
+    return {x:x + width / 2, y:y + height / 2};
+  });
+  await wait(340);
+  const heldDot = await pointer();
+  await snap("heldCorner");
+  await move(-90, -80);
+  await wait(150);
+  const moved = await pointer();
+  assert.ok(moved.x < heldDot.x - 70 && moved.y < heldDot.y - 60);
+  await snap("heldMoved");
+  await move(35, 40);
+  await wait(100);
+  const back = await pointer();
+  assert.ok(back.x > moved.x + 25 && back.y > moved.y + 30);
+  await move(0, -390);
   await exit();
   await see("Look down");
   await move(0, -900);
@@ -449,8 +465,12 @@ try {
     await p.waitForFunction(() => window.inspectMarket.state.down);
     await see("Move past the rim");
   }
-  for (const [x, y] of [[-260, 0], [260, 0], [0, -170], [0, 210]]) {
+  for (const [x, y] of [[-240, 0], [240, 0], [0, -165], [0, 165]]) {
+    await wait(220);
     await move(x, y);
+    await wait(60);
+    assert.ok((await state()).down);
+    await move(Math.sign(x) * 90, Math.sign(y) * 90);
     await exit();
     await reopen();
   }

@@ -1,3 +1,5 @@
+import { choiceKey, numberChoice } from "./numbered-choices.js";
+import { textCost } from "./market-data.js";
 import {timeLabel} from "./clock.js";
 import { makeMarket } from "./market-scene.js";
 import { errand } from "./errand.js";
@@ -9,6 +11,7 @@ import { makeShop } from "./scene.js";
 const $ = (q) => document.querySelector(q);
 const clamp = T.MathUtils.clamp;
 const itemPoints = 25;
+const breadText = textCost("Bread");
 let audio, fx;
 function enableAudio() {
   if (!window.AudioContext) return;
@@ -318,6 +321,8 @@ async function run() {
   }
   function dialog(type, tag, title, desc, yes, no, fn, cancel = play) {
     mode = type;
+    drag = false;
+    delete ui.dialog.dataset.contact;
     market?.hideCues();
     ui.dialog.dataset.screen = type;
     ui.dialog.classList.toggle(
@@ -335,8 +340,13 @@ async function run() {
     ui.yes.textContent = yes;
     ui.no.hidden = false;
     ui.no.textContent = no;
+    numberChoice(ui.yes, market && type === "phone" ? 0 : 1);
+    numberChoice(ui.no, 2);
     dialogYes = fn;
     dialogNo = cancel;
+    // A quick number press may close this dialog before the browser
+    // reports the unlock. Don't interpret that delayed event as Escape.
+    unlockedLook = true;
     if (document.pointerLockElement) document.exitPointerLock();
   }
   function phone() {
@@ -347,8 +357,8 @@ async function run() {
       asked ? target : "Which bread?",
       asked
         ? "“I said " + target.toLowerCase() + ", babe.”"
-        : "Send a text for the exact variety. It costs 10 points. The clock keeps running.",
-      asked ? "Back to shopping" : "Send text   −10 pts",
+        : "Send a text for the exact variety. It costs " + breadText + " points. The clock keeps running.",
+      asked ? "Back to shopping" : "Send text   −" + breadText + " pts",
       asked ? "Close" : "Keep guessing",
       () => {
         asked = true;
@@ -388,7 +398,7 @@ async function run() {
   function finish(bag) {
     let elapsed = (performance.now() - start) / 1000;
     const win = stored.name === target,
-      penalty = (asked ? 10 : 0) + (bag ? 0 : 1);
+      penalty = (asked ? breadText : 0) + (bag ? 0 : 1);
     const score = Math.max(
       0,
       itemPoints +
@@ -423,7 +433,7 @@ async function run() {
       "</strong><br>" +
       (win ? "Bread +" + itemPoints + " · " : "") +
       (penalty
-        ? [asked ? "Text −10" : "", !bag ? "Bag −1" : ""]
+        ? [asked ? "Text −" + breadText : "", !bag ? "Bag −1" : ""]
             .filter(Boolean)
             .join(" · ")
         : "No penalties") +
@@ -755,13 +765,19 @@ async function run() {
       return;
     }
     if (mode === "unpacking") {
-      if (["Enter","KeyE","Escape","Space"].includes(e.code)) {
+      if (choiceKey(e) === "1" || ["Enter","KeyE","Escape","Space"].includes(e.code)) {
         e.preventDefault();
         displays.kitchen.skip();
       }
       return;
     }
     if (mode !== "play") {
+      const shortcut = choiceKey(e);
+      if (!ui.dialog.hidden && shortcut) {
+        e.preventDefault();
+        ui.dialog.querySelector(`button[data-shortcut="${shortcut}"]:not([hidden]):not(:disabled)`)?.click();
+        return;
+      }
       if (e.code === "Enter" && e.target.matches("button")) return;
       if (e.code === "Escape") {
         play();

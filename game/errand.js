@@ -1,3 +1,4 @@
+import { numberChoice } from "./numbered-choices.js";
 import { runPicker } from "./run-picker.js";
 import { runs, runSession, runForSize } from "./difficulty.js";
 import { directionsFor, canAskSunny } from "./tips.js";
@@ -323,7 +324,7 @@ export function errand({
   // avoids a blank first frame when switching straight from a clerk tip.
   const wifePhoto = ui.incoming.querySelector("i").cloneNode(true);
   function openThread(name, photo, key) {
-    dialog("phone", "00:00", name, "", "Back to store  ·  " + key, "", play);
+    dialog("phone", "00:00", name, "", "Back to store", "", play);
     ui.dialog.dataset.contact = key === "T" ? "clerk" : "wife";
     ui.no.hidden = true;
     ui.heading.prepend(photo);
@@ -366,9 +367,10 @@ export function errand({
     const choices = document.createElement("span");
     choices.className = "tipChoices";
     ui.desc.append(note, choices);
-    for (const item of remaining) {
+    for (const [index, item] of remaining.entries()) {
       const button = document.createElement("button");
       button.type = "button";
+      numberChoice(button, index + 1);
       button.textContent = label(item);
       button.onclick = () => {
         if (tip || ui.dialog.hidden || !choices.isConnected) return;
@@ -396,13 +398,14 @@ export function errand({
     const options=list.filter(p=>p.hint&&!asked.has(p));
     note.textContent=options.length?"Quick replies":"All caught up";
     ui.desc.append(note);
-    for(const p of options){
+    for (const [index, p] of options.entries()) {
       const button=document.createElement("button");
+      numberChoice(button, index + 1);
       button.className="ask";
       button.dataset.topic=p.family;
       button.innerHTML=questions[p.family]+"<span>−"+textCost(p.family)+" pts</span>";
       button.onclick=()=>{
-        if(asked.has(p)||!thread.isConnected)return;
+        if(asked.has(p)||ui.dialog.hidden||!thread.isConnected)return;
         asked.add(p);
         play();
         goal();

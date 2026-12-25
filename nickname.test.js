@@ -144,7 +144,7 @@ test("players can rename without losing records or claiming another player's nam
         headers: { origin, cookie: token, "content-type": "application/json" },
         body: JSON.stringify({
           ...attempt,
-          asks: [],
+          asks: ["Steak", "Bread"],
           open: false,
           beerOpen: false,
           bag: true,
@@ -163,7 +163,7 @@ test("players can rename without losing records or claiming another player's nam
   const win = await result.json();
   assert.ok(win.ms >= 310000);
   const order = attempt.items.map(n => goods.find(p => p.name === n));
-  assert.equal(win.points, basketPoints(order, order) + win.bonus - 25);
+  assert.equal(win.points, basketPoints(order, order) + win.bonus - 25 - 25 - 20);
   assert.equal(win.global.place, 1);
   assert.equal(win.global.total, 6);
   assert.equal(win.challenge, "/challenge/" + attempt.id);

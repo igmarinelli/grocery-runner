@@ -11,6 +11,7 @@ import {
   review,
   label,
 } from "./game/market-data.js";
+import { shoppingPoints } from "./game/point-feed.js";
 import { clear, directions, hints } from "./game/paths.js";
 test("controlled lists vary in size, department, family and variant", () => {
   let seed = 12345678,
@@ -47,9 +48,9 @@ test("receipt validates item choices only at home", () => {
         : p,
     );
   const a = review(l, l, 52),
-    b = review(l, wrong, 52, { asks: 2, bag: false, open: true });
+    b = review(l, wrong, 52, { asks: ["Bread","Steak"], bag: false, open: true });
   assert.equal(b.items, a.items);
-  assert.equal(a.score - b.score, 125 + 20 + 15 + 1);
+  assert.equal(a.score - b.score, 125 + 45 + 15 + 1);
   assert.equal(b.win, false);
   const corn = goods.filter((p) => p.family === "Corn");
   assert.ok(review([corn[0]], [corn[1]], 32).win);
@@ -76,11 +77,16 @@ test("all facings and 4 lanes have unobstructed approaches", () => {
   for (const i of [1, 2, 3, 8])
     assert.equal(hints(entry, goods.slice(0, i)).length, Math.min(i, 3));
 });
-test("apple texts cost five, steak and bread ten each",()=>{
-  const l = makeList();
-  const score = asks => review(l,l,32,{asks}).score;
-  assert.equal(score([])-score(["Apples"]),5);
-  assert.equal(score([])-score(["Bread","Steak","Apples"]),25);
+test("each paid text costs the same during play and on the receipt", () => {
+  const prices = { Steak: 25, Bread: 20, Apples: 15, Cheese: 5 };
+  const list = Object.keys(prices).map(f => goods.find(p => p.family === f));
+  const score = asks => review(list, list, 32, { asks }).score;
+  for (const p of goods.filter(item => item.hint)) {
+    assert.equal(shoppingPoints(0, [p]), -prices[p.family]);
+    assert.equal(score([]) - score([p.family]), prices[p.family]);
+  }
+  assert.equal(score([]) - score(Object.keys(prices)), 65);
+  assert.equal(shoppingPoints(0, list), -65);
 });
 test("gifts and beer never appear on lists and gifts only pay once per category at home",()=>{
   for(let i=0;i<100;i++) assert.ok(makeList().every(p=>![8,9,10].includes(p.station)));
@@ -127,7 +133,7 @@ test("only missing or incorrect requests fail checkout, even at zero points", ()
   };
   const full = review(list,[...extra,...list],298,charges);
   assert.equal(full.win,true);
-  assert.equal(full.score, Math.max(0,full.items+full.bonus-8*40-96));
+  assert.equal(full.score, Math.max(0,full.items+full.bonus-8*40-131));
   assert.equal(full.extra.length,extra.length);
   for (const p of list) {
     const rest = list.filter(q => q !== p);

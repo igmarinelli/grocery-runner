@@ -66,10 +66,11 @@ try {
       window.clips.filter((x) => x === "tone").length,
       window.clips.filter((x) => x === "loop").length,
     ]),
-    [4, 3],
+    [4, 0],
   );
   await p.click("#start");
-  await p.waitForTimeout(600);
+  // Store ambience starts only after the player enters the aisle.
+  await p.waitForFunction(() => window.clips.filter(x => x === "loop").length >= 3);
   await press("m");
   await p.waitForSelector("#muted:visible");
   await press("m");
@@ -77,7 +78,7 @@ try {
   await wait("Walk up");
   await snap("enter");
   await press("f");
-  await p.click("#yes");
+  await press("1");
   await p.waitForSelector("#message");
   await walk("Aim");
   await look(110, 64);
@@ -128,7 +129,7 @@ try {
   await snap("win");
   assert.match(await p.textContent("#verdict"), /points/);
   assert.match(await p.textContent("#receipt"), /Bread \+25/);
-  assert.match(await p.textContent("#receipt"), /Text −10/);
+  assert.match(await p.textContent("#receipt"), /Text −20/);
   await p.click("#again");
   await wait("Walk up");
   await walk("Aim");

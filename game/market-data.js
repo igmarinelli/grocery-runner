@@ -362,12 +362,13 @@ export function basketPoints(list, basket) {
   return list.reduce((sum,p) => sum + (packed.has(p.family) ? requestValue(p) : 0), 0);
 }
 export const tipCost = 25;
-export const textCost=(family)=>["Apples","Cheese"].includes(family)?5:10;
+const textPrices = { Steak: 25, Bread: 20, Apples: 15, Cheese: 5 };
+export const textCost = family => textPrices[family];
 export function review(
   list,
   basket,
   seconds,
-  { asks = 0, tip = null, open = false, beerOpen=false, wetCrossings=0, bag = true } = {},
+  { asks = [], tip = null, open = false, beerOpen=false, wetCrossings=0, bag = true } = {},
 ) {
   const missed = [],
     wrong = [],
@@ -399,7 +400,7 @@ export function review(
     [kind === "flowers" ? "Surprise flowers" : "Surprise candle", 25]);
   const giftBonus = surprises.reduce((sum,[,value])=>sum+value,0);
   deduct("Clerk tip", tip ? tipCost : 0);
-  deduct("Texts", Array.isArray(asks) ? asks.reduce((total,f)=>total+textCost(f),0) : asks * 10);
+  deduct("Texts", asks.reduce((total, family) => total + textCost(family), 0));
   deduct("Freezer left open", open ? 15 : 0);
   deduct("Cooler left open",beerOpen?15:0);
   deduct("Wet floor", wetCrossings>0?10:0);

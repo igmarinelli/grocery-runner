@@ -101,7 +101,12 @@ async function pick(q) {
     assert.ok(butcherLines.includes(await p.textContent("#chatter")));
     assert.doesNotMatch(await p.textContent("#context"), /Leon/);
     await snap("butcher");
-    await p.click("#yes");
+    await key("2");
+    assert.equal((await state()).mode, "play");
+    await see(productName(q));
+    await key("e");
+    await p.waitForSelector("#dialog.conversation:visible");
+    await key("1");
     await snap("wrapped");
   }
   await see("Look down");
@@ -162,7 +167,14 @@ try {
   await snap("start");
   await key("f");
   await snap("phone");
-  await p.click('[data-topic="Steak"]');
+  const steak = p.locator('[data-topic="Steak"]');
+  assert.match(await steak.textContent(), /−25 pts/);
+  const number = await steak.getAttribute("data-shortcut");
+  await key("0");
+  assert.equal((await state()).mode,"play");
+  await key("f");
+  await key("Numpad" + number);
+  assert.match(await p.textContent("#earned"), /−25 pts/);
   await p.waitForSelector("#message:visible");
   assert.equal((await state()).mode,"play");
   await snap("texting");
@@ -315,12 +327,15 @@ try {
   assert.doesNotMatch(await p.textContent("#chatter"), /Joy/);
   assert.doesNotMatch(await p.textContent("#context"), /Joy/);
   await snap("joy");
-  await p.click("#no");
+  await key("1");
+  assert.match(await p.textContent("#desc"), /Reusable bag/);
+  await key("2");
+  assert.match(await p.textContent("#heading"), /Need a bag/);
+  await key("2");
+  assert.match(await p.textContent("#desc"), /Paper bag/);
   await snap("payment");
   assert.match(await p.textContent("#yes"),/Pay/);
-  await p.click("#no");
-  await p.click("#no");
-  await p.click("#yes");
+  await key("1");
   await p.waitForSelector("#unpack:visible");
   await wait(660);
   await snap("unpack");
@@ -331,7 +346,7 @@ try {
   assert.match(await p.textContent("#verdict"), /points/);
   assert.match(
     await p.textContent("#receipt"),
-    /Texts.*10.*Freezer.*15.*Paper bag.*1/,
+    /Texts.*25.*Freezer.*15.*Paper bag.*1/,
   );
   await p.click("#summary .records");
   await p.waitForSelector("#rankings .scores div");
@@ -421,7 +436,7 @@ try {
   await p.click("#yes");
   await wait(760);
   await snap("tote");
-  await p.click("#unpack button");
+  await key("1");
   await p.waitForSelector("#finish:visible",{timeout:18000});
   await snap("miss");
   assert.equal(await p.textContent("#verdict"), "Game over");

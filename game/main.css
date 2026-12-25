@@ -723,3 +723,18 @@ button.plain:focus-visible {
     margin-top: 12px;
   }
 }
+
+button[data-shortcut] { gap: 10px }
+button[data-shortcut]::before {
+  content: attr(data-shortcut);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  font: 800 14px/1 DM, sans-serif;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}

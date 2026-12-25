@@ -642,3 +642,27 @@ body:has(#dialog.conversation:not([hidden])) #playerReply { left: 25% }
 }
 
 @media(max-height:660px){#runOptions li{height:44px}}
+
+.market #dialog[data-screen="phone"] button.ask {
+  justify-content: flex-start;
+  padding-inline: 10px 14px;
+  text-align: left;
+  letter-spacing: 0;
+}
+.market #dialog[data-screen="phone"] button.ask span { margin-left: auto }
+.market #dialog .tipChoices button {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 6px;
+  padding-left: 8px;
+  letter-spacing: 0;
+}
+#dialog .tipChoices button::before { border: 0; background: #fff; color: #0c5132 }
+/* Keep recent deductions clear of the phone when another question
+   opens immediately. The in-aisle feed stays under the message. */
+body:has(#dialog[data-screen="phone"]:not([hidden])) #pointFeed {
+  left: 12px;
+  translate: none;
+  justify-items: start;
+  width: min(390px, max(165px, 50vw - 225px));
+}

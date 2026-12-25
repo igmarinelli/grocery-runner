@@ -96,7 +96,7 @@ export async function kitchen({renderer,world,mesh,group,box,cyl,shade,paint,met
   const hud=document.createElement("div");
   hud.id="unpack";
   hud.hidden=true;
-  hud.innerHTML="<div>Back home</div><span></span><button>Skip ›</button>";
+  hud.innerHTML='<div>Back home</div><span></span><button data-shortcut="1" aria-keyshortcuts="1">Skip ›</button>';
   document.body.append(hud);
   const label=hud.querySelector("span");
   label.setAttribute("role","status");
